@@ -29,47 +29,62 @@ export async function generateShareImage(primary, userLevels, dimOrder, dimDefs,
   ctx.fill()
   ctx.shadowColor = 'transparent'
 
-  let y = cardY + 48
+  const contentX = cardX + 40
+  const contentW = cardW - 80
+  let y = cardY + 32
 
   // Kicker
   ctx.textAlign = 'center'
-  ctx.font = '400 22px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif'
+  ctx.textBaseline = 'alphabetic'
+  ctx.font = '400 22px system-ui, "PingFang SC", "Hiragino Sans GB", sans-serif'
   ctx.fillStyle = '#6b7b6e'
-  const kickerText = mode === 'drunk' ? '隐藏人格已激活' : mode === 'fallback' ? '系统强制兜底' : '你的主类型'
-  ctx.fillText(kickerText, W / 2, y)
-  y += 42
+  // const kickerText = mode === 'drunk' ? '隐藏人格已激活' : mode === 'fallback' ? '系统强制兜底' : '你的主类型'
+  // ctx.fillText(kickerText, W / 2, y)
+  // y += 40
 
   const image = await loadImage(primary.image)
   if (image) {
-    drawRoundedImage(ctx, image, W / 2 - 128, y, 256, 256, 28)
+    const imageSize = 168
+    const imageX = W / 2 - imageSize / 2
+    const imageY = y
+
+    ctx.save()
+    roundRect(ctx, imageX - 7, imageY - 7, imageSize + 14, imageSize + 14, 24)
+    ctx.fillStyle = 'rgba(232, 240, 234, 0.95)'
+    ctx.fill()
+    ctx.restore()
+
+    drawRoundedImage(ctx, image, imageX, y, imageSize, imageSize, 22)
 
     ctx.save()
     ctx.strokeStyle = 'rgba(76, 103, 82, 0.15)'
     ctx.lineWidth = 2
-    roundRect(ctx, W / 2 - 128, y, 256, 256, 28)
+    roundRect(ctx, imageX, y, imageSize, imageSize, 22)
     ctx.stroke()
     ctx.restore()
 
-    y += 286
+    y += imageSize + 14
   } else {
-    y += 12
+    y += 14
   }
 
   // 类型代码
-  ctx.font = '900 72px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif'
+  const codeY = y + 72
+  ctx.font = '900 72px system-ui, "PingFang SC", "Hiragino Sans GB", sans-serif'
   ctx.fillStyle = '#4c6752'
-  ctx.fillText(primary.code, W / 2, y)
-  y += 40
+  ctx.fillText(primary.code, W / 2, codeY)
+  y = codeY + 8
 
   // 中文名
-  ctx.font = '600 32px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif'
+  const nameY = y + 32
+  ctx.font = '600 32px system-ui, "PingFang SC", "Hiragino Sans GB", sans-serif'
   ctx.fillStyle = '#2c3e2d'
-  ctx.fillText(primary.cn, W / 2, y)
-  y += 36
+  ctx.fillText(primary.cn, W / 2, nameY)
+  y = nameY + 32
 
   // 匹配度徽章
   const badgeText = `匹配度 ${primary.similarity}%` + (primary.exact != null ? ` · 精准命中 ${primary.exact}/15 维` : '')
-  ctx.font = '500 20px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif'
+  ctx.font = '500 20px system-ui, "PingFang SC", "Hiragino Sans GB", sans-serif'
   const badgeW = ctx.measureText(badgeText).width + 40
   roundRect(ctx, (W - badgeW) / 2, y - 16, badgeW, 36, 18)
   ctx.fillStyle = '#e8f0ea'
@@ -79,21 +94,22 @@ export async function generateShareImage(primary, userLevels, dimOrder, dimDefs,
   y += 44
 
   // Intro
-  ctx.font = 'italic 600 22px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif'
+  ctx.font = 'italic 600 22px system-ui, "PingFang SC", "Hiragino Sans GB", sans-serif'
   ctx.fillStyle = '#2c3e2d'
-  const introLines = wrapText(ctx, primary.intro || '', cardW - 80)
+  const introLines = wrapText(ctx, primary.intro || '', contentW).slice(0, 2)
   for (const line of introLines) {
     ctx.fillText(line, W / 2, y)
     y += 30
   }
-  y += 16
+  y += 12
 
   // 雷达图
+  ctx.textAlign = 'center'
   const radarCx = W / 2
   const radarCy = y + 150
   const radarR = 130
   drawShareRadar(ctx, radarCx, radarCy, radarR, userLevels, dimOrder, dimDefs)
-  y = radarCy + radarR + 40
+  y = radarCy + radarR + 50
 
   // 维度条形图
   y += 10
@@ -108,10 +124,10 @@ export async function generateShareImage(primary, userLevels, dimOrder, dimDefs,
     const def = dimDefs[dim]
     if (!def) continue
 
-    const name = def.name.replace(/^[A-Za-z0-9]+\s*/, '')
+    const name = (def.name || dim).replace(/^[A-Za-z0-9]+\s*/, '')
 
     // 维度名
-    ctx.font = '600 16px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif'
+    ctx.font = '600 16px system-ui, "PingFang SC", "Hiragino Sans GB", sans-serif'
     ctx.fillStyle = '#2c3e2d'
     ctx.fillText(name, barX, y)
 
@@ -131,7 +147,7 @@ export async function generateShareImage(primary, userLevels, dimOrder, dimDefs,
 
     // 等级标签
     ctx.textAlign = 'right'
-    ctx.font = '600 14px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif'
+    ctx.font = '600 14px system-ui, "PingFang SC", "Hiragino Sans GB", sans-serif'
     ctx.fillStyle = val === 3 ? '#2d7a4a' : val === 2 ? '#4c6752' : '#b8860b'
     ctx.fillText(LEVEL_LABEL[level], barX + barMaxW, y)
     ctx.textAlign = 'left'
@@ -139,13 +155,11 @@ export async function generateShareImage(primary, userLevels, dimOrder, dimDefs,
     y += 26
   }
 
-  y += 16
-
   // 底部水印
   ctx.textAlign = 'center'
-  ctx.font = '400 18px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif'
+  ctx.font = '400 14px system-ui, "PingFang SC", "Hiragino Sans GB", sans-serif'
   ctx.fillStyle = '#aab8ac'
-  ctx.fillText('SBTI 人格测试 · 仅供娱乐', W / 2, H - cardY - 24)
+  ctx.fillText('SBTI 人格测试 · 仅供娱乐', W / 2, H - cardY - 16)
 
   // 下载
   const link = document.createElement('a')
@@ -175,8 +189,7 @@ function drawShareRadar(ctx, cx, cy, maxR, userLevels, dimOrder, dimDefs) {
   }
 
   // 轴线 + 标签
-  ctx.font = '400 12px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif'
-  ctx.textAlign = 'center'
+  ctx.font = '500 10px system-ui, "PingFang SC", "Hiragino Sans GB", sans-serif'
   ctx.textBaseline = 'middle'
 
   for (let i = 0; i < n; i++) {
@@ -190,12 +203,13 @@ function drawShareRadar(ctx, cx, cy, maxR, userLevels, dimOrder, dimDefs) {
     ctx.lineWidth = 0.5
     ctx.stroke()
 
-    const lr = maxR + 24
+    const lr = maxR + 22
     const lx = cx + Math.cos(angle) * lr
     const ly = cy + Math.sin(angle) * lr
     const label = (dimDefs[dimOrder[i]]?.name || dimOrder[i]).replace(/^[A-Za-z0-9]+\s*/, '')
     ctx.fillStyle = '#6b7b6e'
-    ctx.fillText(label, lx, ly)
+    ctx.textAlign = getRadarTextAlign(angle)
+    drawWrappedRadarLabel(ctx, label, lx + getRadarLabelOffsetX(angle), ly, 56, 12)
   }
 
   // 数据多边形
@@ -229,6 +243,26 @@ function drawShareRadar(ctx, cx, cy, maxR, userLevels, dimOrder, dimDefs) {
   }
 }
 
+function getRadarTextAlign(angle) {
+  const cos = Math.cos(angle)
+  if (Math.abs(cos) < 0.2) return 'center'
+  return cos > 0 ? 'left' : 'right'
+}
+
+function getRadarLabelOffsetX(angle) {
+  const cos = Math.cos(angle)
+  if (Math.abs(cos) < 0.2) return 0
+  return cos > 0 ? 4 : -4
+}
+
+function drawWrappedRadarLabel(ctx, text, x, y, maxWidth, lineHeight) {
+  const lines = wrapText(ctx, text, maxWidth).slice(0, 2)
+  const startY = y - ((lines.length - 1) * lineHeight) / 2
+  for (let i = 0; i < lines.length; i++) {
+    ctx.fillText(lines[i], x, startY + i * lineHeight)
+  }
+}
+
 /**
  * 圆角矩形
  */
@@ -248,9 +282,30 @@ function roundRect(ctx, x, y, w, h, r) {
 
 /**
  * 文字自动换行
+ * 中文特殊处理：3个字一行 + 2个字一行
  */
 function wrapText(ctx, text, maxWidth) {
   if (!text) return []
+
+  // 检查是否为纯中文
+  const chineseRegex = /^[\u4e00-\u9fff]+$/
+  if (chineseRegex.test(text)) {
+    // 纯中文：超过 4 换行
+    if (text.length <= 4) {
+      return [text]
+    }
+    // 第一行取3个字，剩余分行
+    const lines = []
+    lines.push(text.slice(0, 3))
+    let remaining = text.slice(3)
+    while (remaining) {
+      lines.push(remaining.slice(0, 2))
+      remaining = remaining.slice(2)
+    }
+    return lines.slice(0, 2) // 最多显示两行
+  }
+
+  // 其他情况：按宽度换行
   const lines = []
   let line = ''
   for (const char of text) {

@@ -11,19 +11,27 @@ const LEVEL_NUM = { L: 1, M: 2, H: 3 }
  * @param {Array}  dimOrder    ['S1','S2',...]
  * @param {Object} dimDefs     维度定义 { S1: { name: '自尊自信', ... }, ... }
  */
-export function drawRadar(canvas, userLevels, dimOrder, dimDefs) {
+export function drawRadar(canvas, userLevels, dimOrder, dimDefs, options = {}) {
   const ctx = canvas.getContext('2d')
   const dpr = window.devicePixelRatio || 1
-  const size = 320
+  const size = options.size || 500
+  const fontSize = options.fontSize || getRadarFontSize(size)
+  const lineHeight = Math.round(fontSize * 1.25)
+  const labelMaxWidth = Math.max(52, Math.min(72, size * 0.15))
+  const labelDistance = Math.max(26, Math.round(size * 0.065))
+  const leftPadding = labelMaxWidth + 34
+  const rightPadding = labelMaxWidth + 22
+  const verticalPadding = lineHeight * 2 + 18
+
   canvas.width = size * dpr
   canvas.height = size * dpr
   canvas.style.width = size + 'px'
   canvas.style.height = size + 'px'
   ctx.scale(dpr, dpr)
 
-  const cx = size / 2
+  const cx = (size - rightPadding + leftPadding) / 2
   const cy = size / 2
-  const maxR = size / 2 - 40
+  const maxR = Math.max(90, Math.min(cx - leftPadding, size - cx - rightPadding, size / 2 - verticalPadding))
   const n = dimOrder.length
   const angleStep = (Math.PI * 2) / n
   const startAngle = -Math.PI / 2
@@ -43,8 +51,7 @@ export function drawRadar(canvas, userLevels, dimOrder, dimDefs) {
   }
 
   // 轴线 + 标签
-  ctx.font = '10px system-ui, sans-serif'
-  ctx.textAlign = 'center'
+  ctx.font = `500 ${fontSize}px system-ui, "PingFang SC", "Hiragino Sans GB", sans-serif`
   ctx.textBaseline = 'middle'
 
   for (let i = 0; i < n; i++) {
@@ -61,13 +68,18 @@ export function drawRadar(canvas, userLevels, dimOrder, dimDefs) {
     ctx.stroke()
 
     // 标签
-    const labelR = maxR + 22
+    const labelR = maxR + labelDistance
     const lx = cx + Math.cos(angle) * labelR
     const ly = cy + Math.sin(angle) * labelR
     const dim = dimOrder[i]
     const label = dimDefs[dim]?.name?.replace(/^[A-Za-z0-9]+\s*/, '') || dim
     ctx.fillStyle = '#6b7b6e'
-    ctx.fillText(label, lx, ly)
+
+    // 根据角度调整文字对齐
+    ctx.textAlign = getRadarTextAlign(angle)
+
+    // 绘制换行文本
+    drawWrappedLabel(ctx, label, lx + getRadarLabelOffsetX(angle), ly, labelMaxWidth, lineHeight)
   }
 
   // 数据多边形
@@ -100,4 +112,61 @@ export function drawRadar(canvas, userLevels, dimOrder, dimDefs) {
     ctx.fillStyle = '#4c6752'
     ctx.fill()
   }
+}
+
+function getRadarFontSize(size) {
+  if (size >= 560) return 15
+  if (size >= 460) return 13
+  return 12
+}
+
+function getRadarTextAlign(angle) {
+  const cos = Math.cos(angle)
+  if (Math.abs(cos) < 0.2) return 'center'
+  return cos > 0 ? 'left' : 'right'
+}
+
+function getRadarLabelOffsetX(angle) {
+  const cos = Math.cos(angle)
+  if (Math.abs(cos) < 0.2) return 0
+  return cos > 0 ? 4 : -8
+}
+
+function drawWrappedLabel(ctx, text, x, y, maxWidth, lineHeight) {
+  const lines = wrapRadarLabel(ctx, text, maxWidth).slice(0, 2)
+  const startY = y - ((lines.length - 1) * lineHeight) / 2
+  for (let i = 0; i < lines.length; i++) {
+    ctx.fillText(lines[i], x, startY + i * lineHeight)
+  }
+}
+
+function wrapRadarLabel(ctx, text, maxWidth) {
+  if (!text) return []
+
+  const chineseRegex = /^[\u4e00-\u9fff]+$/
+  if (chineseRegex.test(text)) {
+    if (ctx.measureText(text).width <= maxWidth) return [text]
+    const lines = []
+    lines.push(text.slice(0, 3))
+    let remaining = text.slice(3)
+    while (remaining) {
+      lines.push(remaining.slice(0, 2))
+      remaining = remaining.slice(2)
+    }
+    return lines
+  }
+
+  const lines = []
+  let line = ''
+  for (const char of text) {
+    const test = line + char
+    if (ctx.measureText(test).width > maxWidth && line) {
+      lines.push(line)
+      line = char
+    } else {
+      line = test
+    }
+  }
+  if (line) lines.push(line)
+  return lines
 }

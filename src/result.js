@@ -52,7 +52,32 @@ export function renderResult(result, userLevels, dimOrder, dimDefs, config) {
 
   // 雷达图
   const canvas = document.getElementById('radar-chart')
-  drawRadar(canvas, userLevels, dimOrder, dimDefs)
+  const renderRadar = () => {
+    const parentWidth = canvas.parentElement?.clientWidth || 0
+    if (parentWidth < 260) return
+
+    const size = Math.max(340, Math.min(parentWidth - 12, 640))
+    drawRadar(canvas, userLevels, dimOrder, dimDefs, { size })
+  }
+
+  if (window.__sbtiRadarRenderFrame) {
+    cancelAnimationFrame(window.__sbtiRadarRenderFrame)
+  }
+  window.__sbtiRadarRenderFrame = requestAnimationFrame(renderRadar)
+
+  if (window.__sbtiRadarResizeHandler) {
+    window.removeEventListener('resize', window.__sbtiRadarResizeHandler)
+  }
+  window.__sbtiRadarResizeHandler = renderRadar
+  window.addEventListener('resize', window.__sbtiRadarResizeHandler)
+
+  if (window.__sbtiRadarResizeObserver) {
+    window.__sbtiRadarResizeObserver.disconnect()
+  }
+  if (typeof ResizeObserver !== 'undefined' && canvas.parentElement) {
+    window.__sbtiRadarResizeObserver = new ResizeObserver(renderRadar)
+    window.__sbtiRadarResizeObserver.observe(canvas.parentElement)
+  }
 
   // 维度详情
   const detailEl = document.getElementById('dimensions-detail')
