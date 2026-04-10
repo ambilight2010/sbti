@@ -37,7 +37,23 @@ export async function generateShareImage(primary, userLevels, dimOrder, dimDefs,
   ctx.fillStyle = '#6b7b6e'
   const kickerText = mode === 'drunk' ? '隐藏人格已激活' : mode === 'fallback' ? '系统强制兜底' : '你的主类型'
   ctx.fillText(kickerText, W / 2, y)
-  y += 56
+  y += 42
+
+  const image = await loadImage(primary.image)
+  if (image) {
+    drawRoundedImage(ctx, image, W / 2 - 128, y, 256, 256, 28)
+
+    ctx.save()
+    ctx.strokeStyle = 'rgba(76, 103, 82, 0.15)'
+    ctx.lineWidth = 2
+    roundRect(ctx, W / 2 - 128, y, 256, 256, 28)
+    ctx.stroke()
+    ctx.restore()
+
+    y += 286
+  } else {
+    y += 12
+  }
 
   // 类型代码
   ctx.font = '900 72px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif'
@@ -248,4 +264,29 @@ function wrapText(ctx, text, maxWidth) {
   }
   if (line) lines.push(line)
   return lines
+}
+
+function loadImage(src) {
+  if (!src) return Promise.resolve(null)
+
+  return new Promise((resolve) => {
+    const image = new Image()
+    image.onload = () => resolve(image)
+    image.onerror = () => resolve(null)
+    image.src = src
+  })
+}
+
+function drawRoundedImage(ctx, image, x, y, w, h, radius) {
+  const scale = Math.max(w / image.width, h / image.height)
+  const sw = w / scale
+  const sh = h / scale
+  const sx = (image.width - sw) / 2
+  const sy = (image.height - sh) / 2
+
+  ctx.save()
+  roundRect(ctx, x, y, w, h, radius)
+  ctx.clip()
+  ctx.drawImage(image, sx, sy, sw, sh, x, y, w, h)
+  ctx.restore()
 }

@@ -17,6 +17,18 @@ export function renderResult(result, userLevels, dimOrder, dimDefs, config) {
   else kicker.textContent = '你的主类型'
 
   // 主类型
+  const imageWrap = document.getElementById('result-image-wrap')
+  const imageEl = document.getElementById('result-image')
+  if (primary.image) {
+    imageWrap.style.display = ''
+    imageEl.src = primary.image
+    imageEl.alt = `${primary.code} ${primary.cn}`
+  } else {
+    imageWrap.style.display = 'none'
+    imageEl.removeAttribute('src')
+    imageEl.alt = ''
+  }
+
   document.getElementById('result-code').textContent = primary.code
   document.getElementById('result-name').textContent = primary.cn
 
@@ -88,13 +100,13 @@ export function renderResult(result, userLevels, dimOrder, dimDefs, config) {
     generateShareImage(primary, userLevels, dimOrder, dimDefs, mode)
   }
 
-  // 复制 AI Agent 命令
-  const btnAgent = document.getElementById('btn-agent')
-  btnAgent.onclick = () => {
-    const cmd = `git clone https://github.com/pingfanfan/SBTI.git && cd SBTI && npm install && npm run dev`
-    navigator.clipboard.writeText(cmd).then(() => {
-      btnAgent.textContent = '已复制!'
-      setTimeout(() => { btnAgent.textContent = '复制一键部署命令' }, 2000)
-    })
-  }
+  // // 复制 AI Agent 命令
+  // const btnAgent = document.getElementById('btn-agent')
+  // btnAgent.onclick = () => {
+  //   const cmd = `git clone https://github.com/pingfanfan/SBTI.git && cd SBTI && npm install && npm run dev`
+  //   navigator.clipboard.writeText(cmd).then(() => {
+  //     btnAgent.textContent = '已复制!'
+  //     setTimeout(() => { btnAgent.textContent = '复制一键部署命令' }, 2000)
+  //   })
+  // }
 }

@@ -9,12 +9,16 @@ async function loadJSON(path) {
 }
 
 async function init() {
-  const [questions, dimensions, types, config] = await Promise.all([
+  const [questions, dimensions, types, typeImages, config] = await Promise.all([
     loadJSON(new URL('../data/questions.json', import.meta.url).href),
     loadJSON(new URL('../data/dimensions.json', import.meta.url).href),
     loadJSON(new URL('../data/types.json', import.meta.url).href),
+    loadJSON(new URL('../data/type-images.json', import.meta.url).href),
     loadJSON(new URL('../data/config.json', import.meta.url).href),
   ])
+
+  types.standard = attachImages(types.standard, typeImages)
+  types.special = attachImages(types.special, typeImages)
 
   const pages = {
     intro: document.getElementById('page-intro'),
@@ -47,6 +51,13 @@ async function init() {
     quiz.start()
     showPage('quiz')
   })
+}
+
+function attachImages(typeList, imageMap) {
+  return typeList.map((type) => ({
+    ...type,
+    image: imageMap[type.code],
+  }))
 }
 
 init()
