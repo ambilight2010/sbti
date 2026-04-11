@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite'
 import { createHtmlPlugin } from 'vite-plugin-html'
-import viteCompression from 'vite-plugin-compression'
+// import viteCompression from 'vite-plugin-compression'
 
 export default defineConfig({
   base: './',
@@ -11,7 +11,7 @@ export default defineConfig({
     createHtmlPlugin({
       minify: true
     }),
-    viteCompression({ algorithm: 'gzip' }),
-    viteCompression({ algorithm: 'brotliCompress' }),
+    // viteCompression({ algorithm: 'gzip' }),
+    // viteCompression({ algorithm: 'brotliCompress' }),
   ],
 })

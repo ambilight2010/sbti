@@ -4,6 +4,22 @@ import { generateShareImage } from './share.js'
 const LEVEL_LABEL = { L: '低', M: '中', H: '高' }
 const LEVEL_CLASS = { L: 'level-low', M: 'level-mid', H: 'level-high' }
 
+export function setResultImage(primary, image = primary.image) {
+  const imageWrap = document.getElementById('result-image-wrap')
+  const imageEl = document.getElementById('result-image')
+
+  if (image) {
+    imageWrap.style.display = ''
+    imageEl.src = image
+    imageEl.alt = `${primary.code} ${primary.cn}`
+    return
+  }
+
+  imageWrap.style.display = 'none'
+  imageEl.removeAttribute('src')
+  imageEl.alt = ''
+}
+
 /**
  * 渲染测试结果
  */
@@ -17,17 +33,7 @@ export function renderResult(result, userLevels, dimOrder, dimDefs, config) {
   // else kicker.textContent = '你的主类型'
 
   // 主类型
-  const imageWrap = document.getElementById('result-image-wrap')
-  const imageEl = document.getElementById('result-image')
-  if (primary.image) {
-    imageWrap.style.display = ''
-    imageEl.src = primary.image
-    imageEl.alt = `${primary.code} ${primary.cn}`
-  } else {
-    imageWrap.style.display = 'none'
-    imageEl.removeAttribute('src')
-    imageEl.alt = ''
-  }
+  setResultImage(primary)
 
   document.getElementById('result-code').textContent = primary.code
   document.getElementById('result-name').textContent = primary.cn
@@ -121,7 +127,11 @@ export function renderResult(result, userLevels, dimOrder, dimDefs, config) {
 
   // 下载分享图
   const btnDownload = document.getElementById('btn-download')
-  btnDownload.onclick = () => {
+  btnDownload.onclick = async () => {
+    if (!primary.image && primary.imagePromise) {
+      primary.image = await primary.imagePromise
+      setResultImage(primary)
+    }
     generateShareImage(primary, userLevels, dimOrder, dimDefs, mode)
   }
 

@@ -1,19 +1,19 @@
 import { calcDimensionScores, scoresToLevels, determineResult } from './engine.js'
 import { createQuiz } from './quiz.js'
-import { renderResult } from './result.js'
+import { preloadTypeImage, loadTypeImage } from './type-image-loader.js'
 import questions from '../data/questions.json'
 import dimensions from '../data/dimensions.json'
 import typesSource from '../data/types.json'
 import config from '../data/config.json'
 import './style.css'
 
-let typeImagesPromise
+let resultViewPromise
 
-function loadTypeImages() {
-  if (!typeImagesPromise) {
-    typeImagesPromise = import('../data/type-images.json').then((module) => module.default)
+function loadResultView() {
+  if (!resultViewPromise) {
+    resultViewPromise = import('./result.js')
   }
-  return typeImagesPromise
+  return resultViewPromise
 }
 
 function init() {
@@ -38,34 +38,34 @@ function init() {
   async function onQuizComplete(answers, isDrunk) {
     const scores = calcDimensionScores(answers, questions.main)
     const levels = scoresToLevels(scores, config.scoring.levelThresholds)
-    const typeImages = await loadTypeImages()
-    const standardTypes = attachImages(types.standard, typeImages)
-    const specialTypes = attachImages(types.special, typeImages)
-    const result = determineResult(levels, dimensions.order, standardTypes, specialTypes, { isDrunk })
+    const result = determineResult(levels, dimensions.order, types.standard, types.special, { isDrunk })
+    const { renderResult, setResultImage } = await loadResultView()
+
     showPage('result')
     renderResult(result, levels, dimensions.order, dimensions.definitions, config)
+
+    result.primary.imagePromise = loadTypeImage(result.primary.code)
+      .then((image) => {
+        result.primary.image = image
+        setResultImage(result.primary)
+        return image
+      })
+      .catch(() => null)
   }
 
   const quiz = createQuiz(questions, config, onQuizComplete)
 
   document.getElementById('btn-start').addEventListener('click', () => {
-    void loadTypeImages()
+    void loadResultView()
     quiz.start()
     showPage('quiz')
   })
 
   document.getElementById('btn-restart').addEventListener('click', () => {
-    void loadTypeImages()
+    void loadResultView()
     quiz.start()
     showPage('quiz')
   })
-}
-
-function attachImages(typeList, imageMap) {
-  return typeList.map((type) => ({
-    ...type,
-    image: imageMap[type.code],
-  }))
 }
 
 init()
