@@ -14,7 +14,7 @@ export function renderResult(result, userLevels, dimOrder, dimDefs, config) {
   const kicker = document.getElementById('result-kicker')
   if (mode === 'drunk') kicker.textContent = '隐藏人格已激活'
   else if (mode === 'fallback') kicker.textContent = '系统强制兜底'
-  else kicker.textContent = '你的主类型'
+  // else kicker.textContent = '你的主类型'
 
   // 主类型
   const imageWrap = document.getElementById('result-image-wrap')
