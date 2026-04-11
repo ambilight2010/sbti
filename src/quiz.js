@@ -18,6 +18,8 @@ export function createQuiz(questions, config, onComplete) {
     text: document.getElementById('progress-text'),
     qText: document.getElementById('question-text'),
     options: document.getElementById('options'),
+    btnPrev: document.getElementById('btn-prev'),
+    btnNext: document.getElementById('btn-next'),
   }
 
   function totalCount() {
@@ -30,6 +32,16 @@ export function createQuiz(questions, config, onComplete) {
     els.text.textContent = `${current} / ${totalCount()}`
   }
 
+  function updateControls() {
+    // 后退按钮：只在非第一题时启用
+    els.btnPrev.disabled = current === 0
+
+    // 前进按钮：只有当前题有答案且不是最后一题时启用
+    const currentQuestion = queue[current]
+    const hasAnswer = currentQuestion && answers[currentQuestion.id] !== undefined
+    els.btnNext.disabled = !hasAnswer || current === totalCount() - 1
+  }
+
   function renderQuestion() {
     const q = queue[current]
     els.qText.textContent = q.text
@@ -39,11 +51,18 @@ export function createQuiz(questions, config, onComplete) {
       const btn = document.createElement('button')
       btn.className = 'btn btn-option'
       btn.textContent = opt.label
+
+      // 如果已经选择过此选项，高亮显示
+      if (answers[q.id] === opt.value) {
+        btn.classList.add('selected')
+      }
+
       btn.addEventListener('click', () => selectOption(q, opt))
       els.options.appendChild(btn)
     })
 
     updateProgress()
+    updateControls()
   }
 
   function selectOption(question, option) {
@@ -59,11 +78,28 @@ export function createQuiz(questions, config, onComplete) {
       isDrunk = true
     }
 
+    // 自动进到下一题
     current++
     if (current >= totalCount()) {
       onComplete(answers, isDrunk)
     } else {
       renderQuestion()
+    }
+  }
+
+  function goToPrevious() {
+    if (current > 0) {
+      current--
+      renderQuestion()
+    }
+  }
+
+  function goToNext() {
+    if (current < totalCount() - 1) {
+      current++
+      renderQuestion()
+    } else if (current === totalCount() - 1) {
+      onComplete(answers, isDrunk)
     }
   }
 
@@ -74,6 +110,10 @@ export function createQuiz(questions, config, onComplete) {
     queue = insertAtRandom(shuffle(questions.main), drinkGateQ1)
     renderQuestion()
   }
+
+  // 绑定按钮事件
+  els.btnPrev.addEventListener('click', goToPrevious)
+  els.btnNext.addEventListener('click', goToNext)
 
   return { start, renderQuestion }
 }

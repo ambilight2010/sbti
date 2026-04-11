@@ -141,6 +141,7 @@ body {
   font-size: 0.95rem;
   font-weight: 400;
   line-height: 1.5;
+  transition: all 0.2s;
 }
 
 .btn-option:hover {
@@ -149,6 +150,12 @@ body {
 }
 
 .btn-option:active {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+.btn-option.selected {
   background: var(--accent);
   color: #fff;
   border-color: var(--accent);
@@ -193,6 +200,23 @@ body {
   color: var(--text);
 }
 
+.quiz-controls {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  margin-top: 24px;
+}
+
+.quiz-controls .btn {
+  flex: 1;
+  padding: 12px 24px;
+}
+
+.quiz-controls .btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* ========== Result ========== */
 .result-card {
   text-align: center;
@@ -219,8 +243,8 @@ body {
 .result-image {
   display: block;
   width: 100%;
-  aspect-ratio: 1 / 1;
-  object-fit: cover;
+  height: auto;
+  object-fit: contain;
   border-radius: 18px;
 }
 

@@ -333,7 +333,7 @@ function loadImage(src) {
 }
 
 function drawRoundedImage(ctx, image, x, y, w, h, radius) {
-  const scale = Math.max(w / image.width, h / image.height)
+  const scale = Math.min(w / image.width, h / image.height)
   const sw = w / scale
   const sh = h / scale
   const sx = (image.width - sw) / 2
