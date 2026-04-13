@@ -83,7 +83,13 @@ export function createQuiz(questions, config, onComplete) {
     if (current >= totalCount()) {
       onComplete(answers, isDrunk)
     } else {
+      // 切题前临时禁用选项容器的事件，防止新渲染的按钮被误触发:active状态
+      els.options.style.pointerEvents = 'none'
       renderQuestion()
+      // 用requestAnimationFrame恢复事件处理，确保浏览器已完成重排
+      requestAnimationFrame(() => {
+        els.options.style.pointerEvents = 'auto'
+      })
     }
   }
 

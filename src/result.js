@@ -132,7 +132,24 @@ export function renderResult(result, userLevels, dimOrder, dimDefs, config) {
       primary.image = await primary.imagePromise
       setResultImage(primary)
     }
-    generateShareImage(primary, userLevels, dimOrder, dimDefs, mode)
+
+    // 检查是否需要包含结果页二维码（注：左侧首页二维码总是存在）
+    const checkboxEl = document.getElementById('include-qr-code')
+    const includeResultQrCode = checkboxEl ? checkboxEl.checked : true
+
+    // 生成分享用的结果URL - 使用 level 字符串编码（Base64URL格式）
+    const isDrunk = mode === 'drunk'
+    const levelStr = Object.values(userLevels).join('')
+    const encoded = btoa(JSON.stringify({ l: levelStr, d: isDrunk ? 1 : 0 }))
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=/g, '')  // 去掉padding
+
+    // 获取当前页面的基URL（移除hash）
+    const baseUrl = window.location.href.split('#')[0]
+    const resultPageUrl = `${baseUrl}#result=${encoded}`
+
+    generateShareImage(primary, userLevels, dimOrder, dimDefs, mode, includeResultQrCode, resultPageUrl)
   }
 
   // // 复制 AI Agent 命令

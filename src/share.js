@@ -2,16 +2,29 @@
  * 生成分享图片 — 纯 Canvas 绘制，无外部依赖
  */
 
+import QRCode from 'qrcode'
+
 const LEVEL_NUM = { L: 1, M: 2, H: 3 }
 const LEVEL_LABEL = { L: '低', M: '中', H: '高' }
+// 使用 4:3 比例（高:宽 = 4:3）
+const dpr = 2
+const W = 720
+const H = 960
+const cardX = 24, cardY = 24, cardW = W - 48, cardH = H - 48
+const contentX = cardX + 32, contentW = cardW - 64
 
 /**
  * 生成分享卡片并下载
+ * @param {Object} primary - 主要测试结果
+ * @param {Object} userLevels - 用户的维度等级
+ * @param {Array} dimOrder - 维度顺序
+ * @param {Object} dimDefs - 维度定义
+ * @param {string} mode - 测试模式
+ * @param {boolean} includeResultQrCode - 是否包含结果页二维码（左侧首页二维码总是存在）
+ * @param {string} resultPageUrl - 结果页URL
  */
-export async function generateShareImage(primary, userLevels, dimOrder, dimDefs, mode) {
-  const dpr = 2
-  const W = 720
-  const H = 1280
+export async function generateShareImage(primary, userLevels, dimOrder, dimDefs, mode, includeResultQrCode = true, resultPageUrl = '') {
+
   const canvas = document.createElement('canvas')
   canvas.width = W * dpr
   canvas.height = H * dpr
@@ -23,15 +36,12 @@ export async function generateShareImage(primary, userLevels, dimOrder, dimDefs,
   ctx.fillRect(0, 0, W, H)
 
   // 卡片白底
-  const cardX = 32, cardY = 32, cardW = W - 64, cardH = H - 64
   roundRect(ctx, cardX, cardY, cardW, cardH, 20)
   ctx.fillStyle = '#ffffff'
   ctx.fill()
   ctx.shadowColor = 'transparent'
 
-  const contentX = cardX + 40
-  const contentW = cardW - 80
-  let y = cardY + 32
+  let y = cardY + 30
 
   // Kicker
   ctx.textAlign = 'center'
@@ -42,9 +52,10 @@ export async function generateShareImage(primary, userLevels, dimOrder, dimDefs,
   // ctx.fillText(kickerText, W / 2, y)
   // y += 40
 
+  // 头像（优化尺寸）
   const image = await loadImage(primary.image)
   if (image) {
-    const imageSize = 168
+    const imageSize = 180
     const imageX = W / 2 - imageSize / 2
     const imageY = y
 
@@ -63,97 +74,72 @@ export async function generateShareImage(primary, userLevels, dimOrder, dimDefs,
     ctx.stroke()
     ctx.restore()
 
-    y += imageSize + 14
+    y += imageSize + 12
   } else {
-    y += 14
+    y += 12
   }
 
   // 类型代码
-  const codeY = y + 72
-  ctx.font = '900 72px system-ui, "PingFang SC", "Hiragino Sans GB", sans-serif'
+  const codeY = y + 52
+  ctx.textAlign = 'center'
+  ctx.font = '900 52px system-ui, "PingFang SC", "Hiragino Sans GB", sans-serif'
   ctx.fillStyle = '#4c6752'
   ctx.fillText(primary.code, W / 2, codeY)
-  y = codeY + 8
+  y = codeY
 
   // 中文名
   const nameY = y + 32
-  ctx.font = '600 32px system-ui, "PingFang SC", "Hiragino Sans GB", sans-serif'
+  ctx.textAlign = 'center'
+  ctx.font = '600 24px system-ui, "PingFang SC", "Hiragino Sans GB", sans-serif'
   ctx.fillStyle = '#2c3e2d'
   ctx.fillText(primary.cn, W / 2, nameY)
-  y = nameY + 32
+  y = nameY + 24
 
   // 匹配度徽章
   const badgeText = `匹配度 ${primary.similarity}%` + (primary.exact != null ? ` · 精准命中 ${primary.exact}/15 维` : '')
-  ctx.font = '500 20px system-ui, "PingFang SC", "Hiragino Sans GB", sans-serif'
-  const badgeW = ctx.measureText(badgeText).width + 40
-  roundRect(ctx, (W - badgeW) / 2, y - 16, badgeW, 36, 18)
+  ctx.textAlign = 'center'
+  ctx.font = '600 14px system-ui, "PingFang SC", "Hiragino Sans GB", sans-serif'
+  ctx.textBaseline = 'middle'
+  const badgeW = ctx.measureText(badgeText).width + 48
+  const badgeH = 32
+  const badgeY = y - 14
+  roundRect(ctx, (W - badgeW) / 2, badgeY, badgeW, badgeH, 21)
   ctx.fillStyle = '#e8f0ea'
   ctx.fill()
   ctx.fillStyle = '#4c6752'
-  ctx.fillText(badgeText, W / 2, y + 6)
-  y += 44
+  ctx.fillText(badgeText, W / 2, badgeY + badgeH / 2)
+  y += badgeH + 14
 
   // Intro
-  ctx.font = 'italic 600 22px system-ui, "PingFang SC", "Hiragino Sans GB", sans-serif'
+  ctx.textAlign = 'center'
+  ctx.font = 'italic 600 16px system-ui, "PingFang SC", "Hiragino Sans GB", sans-serif'
   ctx.fillStyle = '#2c3e2d'
+  ctx.textBaseline = 'alphabetic'
   const introLines = wrapText(ctx, primary.intro || '', contentW).slice(0, 2)
   for (const line of introLines) {
     ctx.fillText(line, W / 2, y)
-    y += 30
+    y += 24
   }
-  y += 12
+  y += 18
+
+  // 雷达图标题
+  ctx.textAlign = 'center'
+  ctx.font = '700 14px system-ui, "PingFang SC", "Hiragino Sans GB", sans-serif'
+  ctx.fillStyle = '#2c3e2d'
+  ctx.fillText('十五维度评分', W / 2, y)
+  y += 18
 
   // 雷达图
   ctx.textAlign = 'center'
   const radarCx = W / 2
   const radarCy = y + 150
-  const radarR = 130
+  const radarR = 120
   drawShareRadar(ctx, radarCx, radarCy, radarR, userLevels, dimOrder, dimDefs)
-  y = radarCy + radarR + 50
+  y = radarCy + radarR + 30
 
-  // 维度条形图
-  y += 10
-  ctx.textAlign = 'left'
-  const barX = cardX + 48
-  const barMaxW = cardW - 96
-  const dimNameW = 110
-
-  for (const dim of dimOrder) {
-    const level = userLevels[dim] || 'M'
-    const val = LEVEL_NUM[level]
-    const def = dimDefs[dim]
-    if (!def) continue
-
-    const name = (def.name || dim).replace(/^[A-Za-z0-9]+\s*/, '')
-
-    // 维度名
-    ctx.font = '600 16px system-ui, "PingFang SC", "Hiragino Sans GB", sans-serif'
-    ctx.fillStyle = '#2c3e2d'
-    ctx.fillText(name, barX, y)
-
-    // 进度条背景
-    const progX = barX + dimNameW
-    const progW = barMaxW - dimNameW - 50
-    const progH = 12
-    roundRect(ctx, progX, y - 10, progW, progH, 6)
-    ctx.fillStyle = '#e8f0ea'
-    ctx.fill()
-
-    // 进度条填充
-    const fillW = (val / 3) * progW
-    roundRect(ctx, progX, y - 10, fillW, progH, 6)
-    ctx.fillStyle = val === 3 ? '#2d7a4a' : val === 2 ? '#4c6752' : '#b8860b'
-    ctx.fill()
-
-    // 等级标签
-    ctx.textAlign = 'right'
-    ctx.font = '600 14px system-ui, "PingFang SC", "Hiragino Sans GB", sans-serif'
-    ctx.fillStyle = val === 3 ? '#2d7a4a' : val === 2 ? '#4c6752' : '#b8860b'
-    ctx.fillText(LEVEL_LABEL[level], barX + barMaxW, y)
-    ctx.textAlign = 'left'
-
-    y += 26
-  }
+  // 总是绘制QR码区域（左侧首页QR码总是存在，右侧明细QR码由includeResultQrCode控制）
+  const qrSize = 100
+  await drawQrCodeSection(ctx, qrSize, H - cardY - qrSize - 16, resultPageUrl, includeResultQrCode)
 
   // 底部水印
   ctx.textAlign = 'center'
@@ -166,6 +152,89 @@ export async function generateShareImage(primary, userLevels, dimOrder, dimDefs,
   link.download = `SBTI-${primary.code}.png`
   link.href = canvas.toDataURL('image/png')
   link.click()
+}
+
+/**
+ * 绘制QR码区域
+ * @param {CanvasRenderingContext2D} ctx - canvas上下文
+ * @param {number} W - 总宽度
+ * @param {number} H - 总高度
+ * @param {number} startY - 二维码区域的Y坐标
+ * @param {number} contentW - 内容区域宽度
+ * @param {string} resultPageUrl - 结果页URL
+ * @param {boolean} includeResultQrCode - 是否包含右侧结果页二维码
+ */
+async function drawQrCodeSection(ctx, qrSize, startY, resultPageUrl, includeResultQrCode = true) {
+  const cardRight = cardX + cardW
+
+  // 左侧二维码（首页）
+  const leftQrX = contentX
+
+  // 右侧二维码（结果页）- 距离右边框的距离与左边相同
+  const rightCardMargin = cardRight - contentX - contentW
+  const rightQrX = cardRight - qrSize - rightCardMargin
+
+  // 获取首页URL
+  const baseUrl = window.location.href.split('#')[0]
+  const homeUrl = baseUrl
+
+  try {
+    // 生成左侧二维码（首页）
+    const leftQrCanvas = await QRCode.toCanvas(homeUrl, {
+      width: qrSize * 2,
+      margin: 0,
+      color: { dark: '#4c6752', light: '#ffffff' },
+    })
+    const leftQrImage = new Image()
+    leftQrImage.src = leftQrCanvas.toDataURL()
+    await new Promise((resolve) => (leftQrImage.onload = resolve))
+    ctx.drawImage(leftQrImage, leftQrX, startY, qrSize, qrSize)
+
+    // 只有在includeResultQrCode为true时才生成右侧二维码（结果页）
+    if (includeResultQrCode) {
+      const rightQrCanvas = await QRCode.toCanvas(resultPageUrl, {
+        width: qrSize * 2,
+        margin: 0,
+        color: { dark: '#4c6752', light: '#ffffff' },
+      })
+      const rightQrImage = new Image()
+      rightQrImage.src = rightQrCanvas.toDataURL()
+      await new Promise((resolve) => (rightQrImage.onload = resolve))
+      ctx.drawImage(rightQrImage, rightQrX, startY, qrSize, qrSize)
+    }
+
+    // 文字区域在中间
+    const textAreaX = leftQrX + qrSize
+    const textCenterY = startY + qrSize / 2
+
+    // 左侧提示文字
+    ctx.font = '500 12px system-ui, "PingFang SC", "Hiragino Sans GB", sans-serif'
+    ctx.fillStyle = '#4c6752'
+    ctx.textAlign = 'left'
+    // ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    const leftText = '左边测试\n你的SBTI'
+    const leftLines = leftText.split('\n')
+    const leftLineHeight = 16
+    const leftStartY = textCenterY - (leftLines.length * leftLineHeight) / 2
+    for (let i = 0; i < leftLines.length; i++) {
+      ctx.fillText(leftLines[i], textAreaX + 12, leftStartY + i * leftLineHeight)
+    }
+
+    // 只有在includeResultQrCode为true时才显示右侧文字和箭头
+    if (includeResultQrCode) {
+      // 右侧提示文字
+      const rightText = '右边查看\n明细结果'
+      const rightLines = rightText.split('\n')
+      const rightLineHeight = 16
+      const rightStartY = textCenterY - (rightLines.length * rightLineHeight) / 2
+      for (let i = 0; i < rightLines.length; i++) {
+        ctx.fillText(rightLines[i], rightQrX - 60, rightStartY + i * rightLineHeight)
+      }
+    }
+  } catch (error) {
+    console.error('QR code generation failed:', error)
+  }
 }
 
 /**
@@ -189,7 +258,7 @@ function drawShareRadar(ctx, cx, cy, maxR, userLevels, dimOrder, dimDefs) {
   }
 
   // 轴线 + 标签
-  ctx.font = '500 10px system-ui, "PingFang SC", "Hiragino Sans GB", sans-serif'
+  ctx.font = '700 13px system-ui, "PingFang SC", "Hiragino Sans GB", sans-serif'
   ctx.textBaseline = 'middle'
 
   for (let i = 0; i < n; i++) {
@@ -203,13 +272,13 @@ function drawShareRadar(ctx, cx, cy, maxR, userLevels, dimOrder, dimDefs) {
     ctx.lineWidth = 0.5
     ctx.stroke()
 
-    const lr = maxR + 22
+    const lr = maxR + 24
     const lx = cx + Math.cos(angle) * lr
     const ly = cy + Math.sin(angle) * lr
     const label = (dimDefs[dimOrder[i]]?.name || dimOrder[i]).replace(/^[A-Za-z0-9]+\s*/, '')
-    ctx.fillStyle = '#6b7b6e'
+    ctx.fillStyle = '#4c6752'
     ctx.textAlign = getRadarTextAlign(angle)
-    drawWrappedRadarLabel(ctx, label, lx + getRadarLabelOffsetX(angle), ly, 56, 12)
+    drawWrappedRadarLabel(ctx, label, lx + getRadarLabelOffsetX(angle), ly, 60, 14)
   }
 
   // 数据多边形
@@ -282,27 +351,28 @@ function roundRect(ctx, x, y, w, h, r) {
 
 /**
  * 文字自动换行
- * 中文特殊处理：3个字一行 + 2个字一行
  */
 function wrapText(ctx, text, maxWidth) {
   if (!text) return []
 
   // 检查是否为纯中文
-  const chineseRegex = /^[\u4e00-\u9fff]+$/
+  const chineseRegex = /^[\u4e00-\u9fff\n]+$/
   if (chineseRegex.test(text)) {
-    // 纯中文：超过 4 换行
-    if (text.length <= 4) {
-      return [text]
-    }
-    // 第一行取3个字，剩余分行
-    const lines = []
-    lines.push(text.slice(0, 3))
-    let remaining = text.slice(3)
-    while (remaining) {
-      lines.push(remaining.slice(0, 2))
-      remaining = remaining.slice(2)
-    }
-    return lines.slice(0, 2) // 最多显示两行
+    // 处理换行符
+    const lines = text.split('\n').flatMap((line) => {
+      if (line.length <= 4) {
+        return [line]
+      }
+      const result = []
+      result.push(line.slice(0, 3))
+      let remaining = line.slice(3)
+      while (remaining) {
+        result.push(remaining.slice(0, 2))
+        remaining = remaining.slice(2)
+      }
+      return result
+    })
+    return lines
   }
 
   // 其他情况：按宽度换行
