@@ -20,6 +20,7 @@ export function createQuiz(questions, config, onComplete) {
     options: document.getElementById('options'),
     btnPrev: document.getElementById('btn-prev'),
     btnNext: document.getElementById('btn-next'),
+    quizCard: document.querySelector('.quiz-card'),
   }
 
   function totalCount() {
@@ -46,6 +47,8 @@ export function createQuiz(questions, config, onComplete) {
     const q = queue[current]
     els.qText.textContent = q.text
 
+    document.activeElement instanceof HTMLElement && document.activeElement.blur()
+
     els.options.innerHTML = ''
     q.options.forEach((opt) => {
       const btn = document.createElement('button')
@@ -59,6 +62,12 @@ export function createQuiz(questions, config, onComplete) {
 
       btn.addEventListener('click', () => selectOption(q, opt))
       els.options.appendChild(btn)
+    })
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        document.activeElement instanceof HTMLElement && document.activeElement.blur()
+      })
     })
 
     updateProgress()
@@ -83,27 +92,57 @@ export function createQuiz(questions, config, onComplete) {
     if (current >= totalCount()) {
       onComplete(answers, isDrunk)
     } else {
-      // 切题前临时禁用选项容器的事件，防止新渲染的按钮被误触发:active状态
-      els.options.style.pointerEvents = 'none'
-      renderQuestion()
-      // 用requestAnimationFrame恢复事件处理，确保浏览器已完成重排
-      requestAnimationFrame(() => {
-        els.options.style.pointerEvents = 'auto'
-      })
+      els.quizCard.classList.add('fade-out')
+      setTimeout(() => {
+        renderQuestion()
+        document.querySelectorAll('.btn-option').forEach(btn => btn.classList.add('tap-safe'))
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            document.querySelectorAll('.btn-option').forEach(btn => btn.classList.remove('tap-safe'))
+          })
+        })
+        els.quizCard.classList.remove('fade-out')
+        els.quizCard.classList.add('fade-in')
+        setTimeout(() => els.quizCard.classList.remove('fade-in'), 150)
+      }, 150)
     }
   }
 
   function goToPrevious() {
     if (current > 0) {
       current--
-      renderQuestion()
+      els.quizCard.classList.add('fade-out')
+      setTimeout(() => {
+        renderQuestion()
+        document.querySelectorAll('.btn-option').forEach(btn => btn.classList.add('tap-safe'))
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            document.querySelectorAll('.btn-option').forEach(btn => btn.classList.remove('tap-safe'))
+          })
+        })
+        els.quizCard.classList.remove('fade-out')
+        els.quizCard.classList.add('fade-in')
+        setTimeout(() => els.quizCard.classList.remove('fade-in'), 150)
+      }, 150)
     }
   }
 
   function goToNext() {
     if (current < totalCount() - 1) {
       current++
-      renderQuestion()
+      els.quizCard.classList.add('fade-out')
+      setTimeout(() => {
+        renderQuestion()
+        document.querySelectorAll('.btn-option').forEach(btn => btn.classList.add('tap-safe'))
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            document.querySelectorAll('.btn-option').forEach(btn => btn.classList.remove('tap-safe'))
+          })
+        })
+        els.quizCard.classList.remove('fade-out')
+        els.quizCard.classList.add('fade-in')
+        setTimeout(() => els.quizCard.classList.remove('fade-in'), 150)
+      }, 150)
     } else if (current === totalCount() - 1) {
       onComplete(answers, isDrunk)
     }
