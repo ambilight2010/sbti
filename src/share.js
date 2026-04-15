@@ -175,12 +175,57 @@ export async function generateShareImage(primary, userLevels, dimOrder, dimDefs,
   ctx.fillStyle = '#aab8ac'
   ctx.fillText('SBTI 人格测试 · 仅供娱乐', W / 2, H - cardY - 16)
 
-  // 生成图片数据
+  // 检测是否为移动设备（手机/平板），移动端统一用浮层让用户长按保存
+  const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
+  const dataUrl = canvas.toDataURL('image/png')
+
+  if (isMobile) {
+    // 移动端：显示图片浮层，让用户长按保存/分享
+    showWechatShareModal(dataUrl, primary.code)
+  } else {
+    // 桌面端：直接下载
+    downloadImage(dataUrl, primary.code)
+  }
+}
+
+/**
+ * 下载图片文件
+ */
+function downloadImage(dataUrl, code) {
   const link = document.createElement('a')
-  link.download = `SBTI-${primary.code}.png`
+  link.download = `SBTI-${code}.png`
   // link.target = '_blank'  // 方便调试
-  link.href = canvas.toDataURL('image/png')
+  link.href = dataUrl
   link.click()
+}
+
+/**
+ * 移动端显示分享图片浮层，让用户长按保存
+ */
+function showWechatShareModal(dataUrl, code) {
+  const overlay = document.createElement('div')
+  overlay.id = 'wechat-share-overlay'
+  overlay.style.cssText = `
+    position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.8);z-index:99999;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    font-family:system-ui,"PingFang SC","Hiragino Sans GB",sans-serif;
+  `
+  const img = document.createElement('img')
+  img.src = dataUrl
+  img.style.cssText = 'max-width:90%;max-height:70%;border-radius:8px;box-shadow:0 4px 20px rgba(0,0,0,0.3);'
+  const hint = document.createElement('p')
+  hint.textContent = '长按图片保存或发送给朋友'
+  hint.style.cssText = 'color:#fff;font-size:16px;margin-top:20px;opacity:0.8;'
+  const close = document.createElement('span')
+  close.textContent = '×'
+  close.style.cssText = `
+    position:absolute;top:20px;right:20px;color:#fff;font-size:32px;cursor:pointer;opacity:0.6;
+  `
+  close.onclick = () => overlay.remove()
+  overlay.appendChild(img)
+  overlay.appendChild(hint)
+  overlay.appendChild(close)
+  document.body.appendChild(overlay)
 }
 
 /**
