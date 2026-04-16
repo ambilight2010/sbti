@@ -13,6 +13,10 @@ const H = 720
 const cardX = 24, cardY = 24, cardW = W - 48, cardH = H - 48
 const contentX = cardX + 32, contentW = cardW - 64
 
+// 字体
+const HanFonts = '"Source Han Sans SC", "Noto Sans SC", system-ui, -apple-system, "PingFang SC", "Source Han Serif SC", "Noto Serif SC", sans-serif, serif'
+const KaiFonts = '"LXGW WenKai", "cwTeX Q Kai", "AR PL New Kai", "STKaiti", "Kaiti SC", system-ui, -apple-system, "PingFang SC", "Source Han Sans SC", "Noto Sans SC", "Source Han Serif SC", "Noto Serif SC", sans-serif, serif'
+
 /**
  * 生成分享卡片并下载
  * @param {Object} primary - 主要测试结果
@@ -43,11 +47,11 @@ export async function generateShareImage(primary, userLevels, dimOrder, dimDefs,
 
   let y = cardY + 30
 
-  // Kicker
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'alphabetic'
-  ctx.font = '400 22px system-ui, "PingFang SC", "Hiragino Sans GB", sans-serif'
-  ctx.fillStyle = '#6b7b6e'
+  // // Kicker
+  // ctx.textAlign = 'center'
+  // ctx.textBaseline = 'alphabetic'
+  // ctx.font = '400 22px ' + HanFonts
+  // ctx.fillStyle = '#6b7b6e'
   // const kickerText = mode === 'drunk' ? '隐藏人格已激活' : mode === 'fallback' ? '系统强制兜底' : '你的主类型'
   // ctx.fillText(kickerText, W / 2, y)
   // y += 40
@@ -82,7 +86,7 @@ export async function generateShareImage(primary, userLevels, dimOrder, dimDefs,
   // 类型代码
   const codeY = y + 52
   ctx.textAlign = 'center'
-  ctx.font = '900 52px system-ui, "PingFang SC", "Hiragino Sans GB", sans-serif'
+  ctx.font = '900 52px ' + HanFonts
   ctx.fillStyle = '#4c6752'
   ctx.fillText(primary.code, W / 2, codeY)
   y = codeY
@@ -90,7 +94,7 @@ export async function generateShareImage(primary, userLevels, dimOrder, dimDefs,
   // 中文名
   const nameY = y + 32
   ctx.textAlign = 'center'
-  ctx.font = '600 24px system-ui, "PingFang SC", "Hiragino Sans GB", sans-serif'
+  ctx.font = '600 24px ' + HanFonts
   ctx.fillStyle = '#2c3e2d'
   ctx.fillText(primary.cn, W / 2, nameY)
   y = nameY + 24
@@ -98,7 +102,7 @@ export async function generateShareImage(primary, userLevels, dimOrder, dimDefs,
   // 匹配度徽章
   const badgeText = `匹配度 ${primary.similarity}%` + (primary.exact != null ? ` · 精准命中 ${primary.exact}/15 维` : '')
   ctx.textAlign = 'center'
-  ctx.font = '600 12px system-ui, "PingFang SC", "Hiragino Sans GB", sans-serif'
+  ctx.font = '600 12px ' + HanFonts
   ctx.textBaseline = 'middle'
   const badgeW = ctx.measureText(badgeText).width + 48
   const badgeH = 32
@@ -112,7 +116,7 @@ export async function generateShareImage(primary, userLevels, dimOrder, dimDefs,
 
   // Intro - 游戏王风格：加大加粗
   ctx.textAlign = 'center'
-  ctx.font = 'italic 600 18px system-ui, "PingFang SC", "Hiragino Sans GB", sans-serif'
+  ctx.font = '600 18px ' + KaiFonts
   ctx.fillStyle = '#2c3e2d'
   ctx.textBaseline = 'alphabetic'
   const introLines = wrapText(ctx, primary.intro || '', contentW).slice(0, 2)
@@ -124,7 +128,7 @@ export async function generateShareImage(primary, userLevels, dimOrder, dimDefs,
 
   // 八星评价
   const stars = Math.round((primary.similarity || 0) / 12.5)
-  ctx.font = '700 16px system-ui, "PingFang SC", "Hiragino Sans GB", sans-serif'
+  ctx.font = '700 16px ' + KaiFonts
   ctx.fillStyle = '#4c6752'
   ctx.textAlign = 'center'
   let starStr = ''
@@ -133,26 +137,37 @@ export async function generateShareImage(primary, userLevels, dimOrder, dimDefs,
   }
   ctx.fillText(starStr + ' ' + primary.similarity + '%', W / 2, y)
 
-  // 游戏王卡片风格：详细描述（截断为2-3行，小字灰字）
+  // 游戏王卡片风格：详细描述（动态计算正好2行，小字灰字）
   const descY = y + 18
   ctx.textAlign = 'left'
-  ctx.font = '400 10px system-ui, "PingFang SC", "Hiragino Sans GB", sans-serif'
+  ctx.font = '400 10px ' + KaiFonts
   ctx.fillStyle = '#8a9a8c'
   ctx.textBaseline = 'top'
-  // 截取性能描述的前80个字符作为卡片描述
   const rawDesc = primary.desc || ''
-  const truncatedDesc = rawDesc.length > 80 ? rawDesc.slice(0, 80) + '...' : rawDesc
-  const descLines = wrapText(ctx, truncatedDesc, contentW).slice(0, 3)
-  const descLineHeight = 16
-  for (let i = 0; i < descLines.length; i++) {
-    ctx.fillText(descLines[i], contentX, descY + i * descLineHeight)
+  const maxLines = 2
+  const lineHeight = 16
+  const safetyMargin = 8
+  // 先测量每行能容纳多少字符
+  const testText = '测试文字'
+  const charWidth = ctx.measureText(testText).width / testText.length
+  const charsPerLine = Math.floor((contentW - safetyMargin) / charWidth)
+  // 计算2行能容纳的总字符数（留3个字符给"......"）
+  const maxChars = charsPerLine * maxLines - 3
+  // 根据实际渲染截断文本
+  let descText = rawDesc
+  if (rawDesc.length > maxChars) {
+    descText = rawDesc.slice(0, maxChars) + '......'
   }
-  y = descY + descLines.length * descLineHeight + 20
+  const descLines = wrapText(ctx, descText, contentW).slice(0, maxLines)
+  for (let i = 0; i < descLines.length; i++) {
+    ctx.fillText(descLines[i], contentX, descY + i * lineHeight)
+  }
+  y = descY + maxLines * lineHeight + 20
 
   // ===== 雷达图已注释，仍可能恢复 =====
   // // 雷达图标题
   // ctx.textAlign = 'center'
-  // ctx.font = '700 14px system-ui, "PingFang SC", "Hiragino Sans GB", sans-serif'
+  // ctx.font = '700 14px ' + HanFonts
   // ctx.fillStyle = '#2c3e2d'
   // ctx.fillText('十五维度评分', W / 2, y)
   // y += 18
@@ -169,11 +184,11 @@ export async function generateShareImage(primary, userLevels, dimOrder, dimDefs,
   const qrSize = 80
   await drawQrCodeSection(ctx, qrSize, H - cardY - qrSize - 8, resultPageUrl, includeResultQrCode)
 
-  // 底部水印
+// 底部水印
   ctx.textAlign = 'center'
-  ctx.font = '400 14px system-ui, "PingFang SC", "Hiragino Sans GB", sans-serif'
+  ctx.font = '400 14px ' + HanFonts
   ctx.fillStyle = '#aab8ac'
-  ctx.fillText('SBTI 人格测试 · 仅供娱乐', W / 2, H - cardY - 16)
+  ctx.fillText('人格测试 · SBTI · 仅供娱乐', W / 2, H - cardY - 16)
 
   // 检测是否为移动设备（手机/平板），移动端统一用浮层让用户长按保存
   const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
@@ -208,7 +223,7 @@ function showWechatShareModal(dataUrl, code) {
   overlay.style.cssText = `
     position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.8);z-index:99999;
     display:flex;flex-direction:column;align-items:center;justify-content:center;
-    font-family:system-ui,"PingFang SC","Hiragino Sans GB",sans-serif;
+    font-family:' + HanFonts + ';
   `
   const img = document.createElement('img')
   img.src = dataUrl
@@ -284,11 +299,11 @@ async function drawQrCodeSection(ctx, qrSize, startY, resultPageUrl, includeResu
     const lineHeight = 12
 
     // 左侧提示文字（游戏王风格：简洁对称，不起眼灰色）
-    ctx.font = `400 ${fontSize}px system-ui, "PingFang SC", "Hiragino Sans GB", sans-serif`
+    ctx.font = `400 ${fontSize}px ` + HanFonts
     ctx.fillStyle = '#8a9a8c'
     ctx.textAlign = 'left'
     ctx.textBaseline = 'middle'
-    const leftText = '测试\n入口'
+    const leftText = '测测\n自己'
     const leftLines = leftText.split('\n')
     const leftStartY = textCenterY - (leftLines.length - 1) * lineHeight / 2
     for (let i = 0; i < leftLines.length; i++) {
@@ -298,7 +313,7 @@ async function drawQrCodeSection(ctx, qrSize, startY, resultPageUrl, includeResu
     // 只有在includeResultQrCode为true时才显示右侧文字和箭头
     if (includeResultQrCode) {
       // 右侧提示文字（与左侧对称）
-      const rightText = '结果\n锐评'
+      const rightText = '查看\n明细'
       const rightLines = rightText.split('\n')
       const rightTextWidth = Math.max(...rightLines.map(line => ctx.measureText(line).width))
       const rightStartY = textCenterY - (rightLines.length - 1) * lineHeight / 2
@@ -332,7 +347,7 @@ function drawShareRadar(ctx, cx, cy, maxR, userLevels, dimOrder, dimDefs) {
   }
 
   // 轴线 + 标签
-  ctx.font = '700 13px system-ui, "PingFang SC", "Hiragino Sans GB", sans-serif'
+  ctx.font = '700 13px ' + HanFonts
   ctx.textBaseline = 'middle'
 
   for (let i = 0; i < n; i++) {

@@ -10,7 +10,7 @@
   --border: #d8e0da;
   --radius: 12px;
   --shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
-  --font: system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', sans-serif;
+  --font: "Source Han Sans SC", "Noto Sans SC", system-ui, -apple-system, "PingFang SC", "Source Han Serif SC", "Noto Serif SC", sans-serif, serif;
   --max-width: 640px;
 }
 
