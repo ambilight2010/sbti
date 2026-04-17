@@ -1,8 +1,108 @@
 import { drawRadar } from './chart.js'
-import { generateShareImage } from './share.js'
+import { showShareModalWithToggle } from './share.js'
 
 const LEVEL_LABEL = { L: '低', M: '中', H: '高' }
 const LEVEL_CLASS = { L: 'level-low', M: 'level-mid', H: 'level-high' }
+
+let floatingActions = null
+let originalActions = null
+let isFloating = false
+let scrollTimeout = null
+let originalActionsBottom = 0 // 原按钮底部距离文档顶部的固定位置（不受动画影响）
+const FLOAT_THRESHOLD = 30
+const FLOAT_HYSTERESIS = 30
+
+function setupFloatingButtons() {
+  originalActions = document.getElementById('result-actions')
+  if (!originalActions) return
+
+  const btnDownload = document.getElementById('btn-download')
+  const btnRestart = document.getElementById('btn-restart')
+
+  if (floatingActions) {
+    floatingActions.remove()
+  }
+
+  floatingActions = document.createElement('div')
+  floatingActions.className = 'floating-actions'
+  floatingActions.innerHTML = `
+    <button class="btn btn-primary" id="btn-download-floating">分享结果</button>
+    <button class="btn btn-secondary" id="btn-restart-floating">重新测试</button>
+  `
+  document.body.appendChild(floatingActions)
+
+  const btnDownloadFloating = document.getElementById('btn-download-floating')
+  const btnRestartFloating = document.getElementById('btn-restart-floating')
+
+  btnDownloadFloating.onclick = () => btnDownload.click()
+  btnRestartFloating.onclick = () => btnRestart.click()
+
+  // 记录原按钮底部的固定位置（距离文档顶部），避免受 CSS 动画影响
+  const rect = originalActions.getBoundingClientRect()
+  originalActionsBottom = rect.bottom + window.scrollY
+
+  isFloating = false
+  updateFloatingState()
+}
+
+function updateFloatingState() {
+  if (!floatingActions || !originalActions) return
+
+  // 使用固定的 originalActionsBottom，避免受 CSS transform 动画影响
+  const viewportBottom = window.scrollY + window.innerHeight
+  const distanceFromBottom = viewportBottom - originalActionsBottom
+
+  let shouldFloat
+  if (isFloating) {
+    // 浮层状态：保持显示直到按钮底部离开视口底部超过阈值+死区
+    shouldFloat = distanceFromBottom <= FLOAT_THRESHOLD + FLOAT_HYSTERESIS
+  } else {
+    // 原按钮状态：按钮底部进入阈值范围则切换
+    shouldFloat = distanceFromBottom <= FLOAT_THRESHOLD
+  }
+
+  if (shouldFloat !== isFloating) {
+    isFloating = shouldFloat
+    if (shouldFloat) {
+      floatingActions.classList.remove('hidden')
+      originalActions.classList.add('hidden-by-floating')
+    } else {
+      floatingActions.classList.add('hidden')
+      originalActions.classList.remove('hidden-by-floating')
+    }
+  }
+}
+
+// 滚动结束后强制检查，解决快速滚动跳过临界点的问题
+function scheduleFinalCheck() {
+  clearTimeout(scrollTimeout)
+  scrollTimeout = setTimeout(() => {
+    updateFloatingState()
+  }, 250)
+}
+
+function initScrollListener() {
+  let ticking = false
+
+  window.addEventListener('scroll', () => {
+    if (!ticking) {
+      requestAnimationFrame(() => {
+        updateFloatingState()
+        ticking = false
+      })
+      ticking = true
+    }
+    scheduleFinalCheck()
+  }, { passive: true })
+
+  window.addEventListener('resize', () => {
+    if (originalActions) {
+      const rect = originalActions.getBoundingClientRect()
+      originalActionsBottom = rect.bottom + window.scrollY
+    }
+    updateFloatingState()
+  })
+}
 
 export function setResultImage(primary, image = primary.image) {
   const imageWrap = document.getElementById('result-image-wrap')
@@ -30,7 +130,6 @@ export function renderResult(result, userLevels, dimOrder, dimDefs, config) {
   const kicker = document.getElementById('result-kicker')
   if (mode === 'drunk') kicker.textContent = '隐藏人格已激活'
   else if (mode === 'fallback') kicker.textContent = '系统强制兜底'
-  // else kicker.textContent = '你的主类型'
 
   // 主类型
   setResultImage(primary)
@@ -125,7 +224,7 @@ export function renderResult(result, userLevels, dimOrder, dimDefs, config) {
   document.getElementById('disclaimer').textContent =
     mode === 'normal' ? config.display.funNote : config.display.funNoteSpecial
 
-  // 下载分享图
+  // 分享按钮点击
   const btnDownload = document.getElementById('btn-download')
   btnDownload.onclick = async () => {
     if (!primary.image && primary.imagePromise) {
@@ -133,32 +232,22 @@ export function renderResult(result, userLevels, dimOrder, dimDefs, config) {
       setResultImage(primary)
     }
 
-    // 检查是否需要包含结果页二维码（注：左侧首页二维码总是存在）
-    const checkboxEl = document.getElementById('include-qr-code')
-    const includeResultQrCode = checkboxEl ? checkboxEl.checked : true
-
-    // 生成分享用的结果URL - 使用 level 字符串编码（Base64URL格式）
+    // 生成分享用的结果URL
     const isDrunk = mode === 'drunk'
     const levelStr = Object.values(userLevels).join('')
     const encoded = btoa(JSON.stringify({ l: levelStr, d: isDrunk ? 1 : 0 }))
       .replace(/\+/g, '-')
       .replace(/\//g, '_')
-      .replace(/=/g, '')  // 去掉padding
+      .replace(/=/g, '')
 
-    // 获取当前页面的基URL（移除hash）
     const baseUrl = window.location.href.split('#')[0]
     const resultPageUrl = `${baseUrl}#result=${encoded}`
 
-    generateShareImage(primary, userLevels, dimOrder, dimDefs, mode, includeResultQrCode, resultPageUrl)
+    // 显示带二维码开关的分享浮层
+    showShareModalWithToggle(primary, userLevels, dimOrder, dimDefs, mode, true, resultPageUrl)
   }
 
-  // // 复制 AI Agent 命令
-  // const btnAgent = document.getElementById('btn-agent')
-  // btnAgent.onclick = () => {
-  //   const cmd = `git clone https://github.com/pingfanfan/SBTI.git && cd SBTI && npm install && npm run dev`
-  //   navigator.clipboard.writeText(cmd).then(() => {
-  //     btnAgent.textContent = '已复制!'
-  //     setTimeout(() => { btnAgent.textContent = '复制一键部署命令' }, 2000)
-  //   })
-  // }
+  setupFloatingButtons()
 }
+
+initScrollListener()
