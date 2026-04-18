@@ -66,10 +66,16 @@ function init() {
     result: document.getElementById('page-result'),
   }
 
-  function showPage(name) {
+  async function showPage(name) {
     Object.values(pages).forEach((p) => p.classList.remove('active'))
     pages[name].classList.add('active')
     window.scrollTo(0, 0)
+
+    // 修复 BUG：切换到非结果页时，确保浮动按钮被强制关闭
+    if (name !== 'result') {
+      const res = await loadResultView()
+      if (res.toggleFloatingButtons) res.toggleFloatingButtons(false)
+    }
   }
 
   async function displayResult(result, levels, isDrunk) {
@@ -118,11 +124,22 @@ function init() {
     return false
   }
 
-  // 初始化时检查是否有保存的结果
-  if (!checkForSavedResult()) {
-    // 没有保存的结果，显示首页
-    showPage('intro')
+  // 统一的路由处理函数
+  const handleRoute = () => {
+    if (!checkForSavedResult()) {
+      const hash = window.location.hash
+      // 如果没有结果 hash，且当前不在答题中，则显示首页
+      if (!hash || hash === '#' || hash === '') {
+        showPage('intro')
+      }
+    }
   }
+
+  // 初始化时检查是否有保存的结果
+  handleRoute()
+
+  // 监听 Hash 变化（处理浏览器后退/前进）
+  window.addEventListener('hashchange', handleRoute)
 
   const quiz = createQuiz(questions, config, onQuizComplete)
 

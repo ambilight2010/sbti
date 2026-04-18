@@ -43,36 +43,25 @@ export function createQuiz(questions, config, onComplete) {
     els.btnNext.disabled = !hasAnswer || current === totalCount() - 1
   }
 
-function renderQuestion(fadeOptions = false) {
+function renderQuestion(useFade = false) {
   const q = queue[current]
   els.qText.textContent = q.text
   updateProgress()
   updateControls()
 
-  if (!fadeOptions) {
-    els.options.innerHTML = ''
-    q.options.forEach((opt) => {
-      const btn = document.createElement('button')
-      btn.className = 'btn btn-option'
-      btn.textContent = opt.label
-      if (answers[q.id] === opt.value) {
-        btn.classList.add('selected')
-      }
-      btn.addEventListener('click', () => selectOption(q, opt))
-      els.options.appendChild(btn)
-    })
-    document.activeElement instanceof HTMLElement && document.activeElement.blur()
+  if (useFade) {
+    els.options.style.pointerEvents = 'none'
+    setTimeout(() => {
+      els.options.style.pointerEvents = ''
+    }, 150)
   }
-}
 
-function renderOptionsWithFade() {
-  const q = queue[current]
-  els.options.style.pointerEvents = 'none'
   els.options.innerHTML = ''
   q.options.forEach((opt) => {
     const btn = document.createElement('button')
     btn.className = 'btn btn-option'
     btn.textContent = opt.label
+    btn.type = 'button' // 明确按钮类型防止意外 submit
     if (answers[q.id] === opt.value) {
       btn.classList.add('selected')
     }
@@ -99,16 +88,14 @@ function selectOption(question, option) {
   if (current >= totalCount()) {
     onComplete(answers, isDrunk)
   } else {
-    renderQuestion()
-    renderOptionsWithFade()
+    renderQuestion(true)
   }
 }
 
 function goToPrevious() {
   if (current > 0) {
     current--
-    renderQuestion()
-    renderOptionsWithFade()
+    renderQuestion(false)
   }
 }
 

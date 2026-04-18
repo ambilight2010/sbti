@@ -146,13 +146,9 @@ function wrapRadarLabel(ctx, text, maxWidth) {
   const chineseRegex = /^[\u4e00-\u9fff]+$/
   if (chineseRegex.test(text)) {
     if (ctx.measureText(text).width <= maxWidth) return [text]
-    const lines = []
-    lines.push(text.slice(0, 3))
-    let remaining = text.slice(3)
-    while (remaining) {
-      lines.push(remaining.slice(0, 2))
-      remaining = remaining.slice(2)
-    }
+    // 简单的对半拆分，或者每 2-3 字拆分
+    const mid = Math.ceil(text.length / 2)
+    const lines = [text.slice(0, mid), text.slice(mid)]
     return lines
   }
 

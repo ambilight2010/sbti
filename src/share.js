@@ -485,6 +485,7 @@ function loadImage(src) {
 }
 
 function drawRoundedImage(ctx, image, x, y, w, h, radius) {
+  if (!image) return
   const scale = Math.min(w / image.width, h / image.height)
   const sw = w / scale
   const sh = h / scale

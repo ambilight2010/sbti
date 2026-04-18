@@ -48,17 +48,25 @@ function setupFloatingButtons() {
 function updateFloatingState() {
   if (!floatingActions || !originalActions) return
 
-  // 使用固定的 originalActionsBottom，避免受 CSS transform 动画影响
-  const viewportBottom = window.scrollY + window.innerHeight
-  const distanceFromBottom = viewportBottom - originalActionsBottom
+  const scrollY = window.scrollY
+  const windowHeight = window.innerHeight
+  const scrollHeight = document.documentElement.scrollHeight
+  const viewportBottom = Math.ceil(scrollY + windowHeight)
+
+  // 判定是否触底（增加容错范围）
+  const isAtBottom = viewportBottom >= scrollHeight - 5
+  const isShortPage = windowHeight >= scrollHeight - 5
 
   let shouldFloat
-  if (isFloating) {
-    // 浮层状态：保持显示直到按钮底部离开视口底部超过阈值+死区
-    shouldFloat = distanceFromBottom <= FLOAT_THRESHOLD + FLOAT_HYSTERESIS
+  if (isAtBottom || isShortPage) {
+    shouldFloat = false
   } else {
-    // 原按钮状态：按钮底部进入阈值范围则切换
-    shouldFloat = distanceFromBottom <= FLOAT_THRESHOLD
+    const distanceFromBottom = viewportBottom - originalActionsBottom
+    if (isFloating) {
+      shouldFloat = distanceFromBottom <= FLOAT_THRESHOLD + FLOAT_HYSTERESIS
+    } else {
+      shouldFloat = distanceFromBottom <= FLOAT_THRESHOLD
+    }
   }
 
   if (shouldFloat !== isFloating) {
@@ -70,6 +78,20 @@ function updateFloatingState() {
       floatingActions.classList.add('hidden')
       originalActions.classList.remove('hidden-by-floating')
     }
+  }
+}
+
+/**
+ * 外部调用的显隐控制（用于清理）
+ */
+export function toggleFloatingButtons(show) {
+  if (!floatingActions) return
+  if (!show) {
+    floatingActions.classList.add('hidden')
+    if (originalActions) originalActions.classList.remove('hidden-by-floating')
+    isFloating = false
+  } else {
+    updateFloatingState()
   }
 }
 
@@ -111,6 +133,12 @@ export function setResultImage(primary, image = primary.image) {
   if (image) {
     imageWrap.style.display = ''
     imageEl.src = image
+    imageEl.onload = () => {
+      // 图片加载后重新校准按钮浮动阈值
+      if (originalActions) {
+        originalActionsBottom = originalActions.getBoundingClientRect().bottom + window.scrollY
+      }
+    }
     imageEl.alt = `${primary.code} ${primary.cn}`
     return
   }
@@ -163,6 +191,15 @@ export function renderResult(result, userLevels, dimOrder, dimDefs, config) {
 
     const size = Math.max(340, Math.min(parentWidth - 12, 640))
     drawRadar(canvas, userLevels, dimOrder, dimDefs, { size })
+
+    // 雷达图渲染后，页面高度可能变化，重新校准按钮位置
+    requestAnimationFrame(() => {
+      if (originalActions) {
+        const rect = originalActions.getBoundingClientRect()
+        originalActionsBottom = rect.bottom + window.scrollY
+        updateFloatingState()
+      }
+    })
   }
 
   if (window.__sbtiRadarRenderFrame) {
@@ -179,9 +216,14 @@ export function renderResult(result, userLevels, dimOrder, dimDefs, config) {
   if (window.__sbtiRadarResizeObserver) {
     window.__sbtiRadarResizeObserver.disconnect()
   }
+
   if (typeof ResizeObserver !== 'undefined' && canvas.parentElement) {
     window.__sbtiRadarResizeObserver = new ResizeObserver(renderRadar)
     window.__sbtiRadarResizeObserver.observe(canvas.parentElement)
+  } else {
+    // 仅在不支持 ResizeObserver 的旧浏览器中使用 resize 事件
+    window.__sbtiRadarResizeHandler = renderRadar
+    window.addEventListener('resize', window.__sbtiRadarResizeHandler)
   }
 
   // 维度详情
