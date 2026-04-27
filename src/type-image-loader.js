@@ -1,4 +1,4 @@
-import manifest from '../data/type-images/manifest.json'
+import manifest from '../data/manifest.json'
 
 const imageModules = import.meta.glob('../data/type-images/*.json')
 const imageCache = new Map()
