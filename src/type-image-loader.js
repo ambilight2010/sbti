@@ -1,30 +1,28 @@
-import manifest from '../data/manifest.json'
-
-const imageModules = import.meta.glob('../data/type-images/*.json')
 const imageCache = new Map()
 
-export function preloadTypeImage(code) {
+export function preloadTypeImage(appId, media, code) {
   if (!code) return Promise.resolve(null)
-  return loadTypeImage(code)
+  return loadTypeImage(appId, media, code)
 }
 
-export async function loadTypeImage(code) {
+export async function loadTypeImage(appId, media, code) {
   if (!code) return null
-  if (imageCache.has(code)) return imageCache.get(code)
+  const cacheKey = `${appId}:${code}`
+  if (imageCache.has(cacheKey)) return imageCache.get(cacheKey)
 
-  const file = manifest[code]
+  const file = media?.manifest?.[code]
   if (!file) {
-    imageCache.set(code, null)
+    imageCache.set(cacheKey, null)
     return null
   }
 
-  const loader = imageModules[`../data/type-images/${file}`]
+  const loader = media.imageModules?.[`${media.imageModulePrefix}${file}`]
   if (!loader) {
-    imageCache.set(code, null)
+    imageCache.set(cacheKey, null)
     return null
   }
 
   const image = loader().then((module) => module.default)
-  imageCache.set(code, image)
+  imageCache.set(cacheKey, image)
   return image
 }

@@ -126,12 +126,27 @@ function initScrollListener() {
   })
 }
 
-export function setResultImage(primary, image = primary.image) {
-  const imageWrap = document.getElementById('result-image-wrap')
+export function setResultMedia(primary, app) {
+  const mediaWrap = document.getElementById('result-media-wrap')
+
+  if (app.media.type === 'emoji') {
+    const emojiEl = document.getElementById('result-emoji')
+    if (primary.emoji) {
+      mediaWrap.style.display = ''
+      emojiEl.textContent = primary.emoji
+      return
+    }
+
+    mediaWrap.style.display = 'none'
+    emojiEl.textContent = ''
+    return
+  }
+
   const imageEl = document.getElementById('result-image')
+  const image = primary.image
 
   if (image) {
-    imageWrap.style.display = ''
+    mediaWrap.style.display = ''
     imageEl.src = image
     imageEl.onload = () => {
       // 图片加载后重新校准按钮浮动阈值
@@ -143,7 +158,7 @@ export function setResultImage(primary, image = primary.image) {
     return
   }
 
-  imageWrap.style.display = 'none'
+  mediaWrap.style.display = 'none'
   imageEl.removeAttribute('src')
   imageEl.alt = ''
 }
@@ -151,16 +166,17 @@ export function setResultImage(primary, image = primary.image) {
 /**
  * 渲染测试结果
  */
-export function renderResult(result, userLevels, dimOrder, dimDefs, config) {
+export function renderResult(result, userLevels, dimOrder, dimDefs, config, app) {
   const { primary, secondary, rankings, mode } = result
 
   // Kicker
   const kicker = document.getElementById('result-kicker')
-  if (mode === 'drunk') kicker.textContent = '隐藏人格已激活'
-  else if (mode === 'fallback') kicker.textContent = '系统强制兜底'
+  kicker.textContent = ''
+  if (mode === app.resultRules.hiddenMode) kicker.textContent = app.resultLabels.hiddenKicker
+  else if (mode === app.resultRules.fallbackMode) kicker.textContent = app.resultLabels.fallbackKicker
 
   // 主类型
-  setResultImage(primary)
+  setResultMedia(primary, app)
 
   document.getElementById('result-code').textContent = primary.code
   document.getElementById('result-name').textContent = primary.cn
@@ -175,7 +191,8 @@ export function renderResult(result, userLevels, dimOrder, dimDefs, config) {
 
   // 次要匹配
   const secEl = document.getElementById('result-secondary')
-  if (secondary && (mode === 'drunk' || mode === 'fallback')) {
+  document.getElementById('secondary-label').textContent = app.resultLabels.secondaryLabel
+  if (secondary && (mode === app.resultRules.hiddenMode || mode === app.resultRules.fallbackMode)) {
     secEl.style.display = ''
     document.getElementById('secondary-info').textContent =
       `${secondary.code}（${secondary.cn}）· 匹配度 ${secondary.similarity}%`
@@ -184,6 +201,7 @@ export function renderResult(result, userLevels, dimOrder, dimDefs, config) {
   }
 
   // 雷达图
+  document.getElementById('dimensions-title').textContent = app.resultLabels.dimensionsTitle
   const canvas = document.getElementById('radar-chart')
   const renderRadar = () => {
     const parentWidth = canvas.parentElement?.clientWidth || 0
@@ -247,6 +265,7 @@ export function renderResult(result, userLevels, dimOrder, dimDefs, config) {
   }
 
   // TOP 5
+  document.getElementById('top-title').textContent = app.resultLabels.topTitle
   const topEl = document.getElementById('top-list')
   topEl.innerHTML = ''
   const top5 = rankings.slice(0, 5)
@@ -271,13 +290,13 @@ export function renderResult(result, userLevels, dimOrder, dimDefs, config) {
   btnDownload.onclick = async () => {
     if (!primary.image && primary.imagePromise) {
       primary.image = await primary.imagePromise
-      setResultImage(primary)
+      setResultMedia(primary, app)
     }
 
     // 生成分享用的结果URL
-    const isDrunk = mode === 'drunk'
+    const specialActive = mode === app.resultRules.hiddenMode
     const levelStr = Object.values(userLevels).join('')
-    const encoded = btoa(JSON.stringify({ l: levelStr, d: isDrunk ? 1 : 0 }))
+    const encoded = btoa(JSON.stringify({ l: levelStr, s: specialActive ? 1 : 0 }))
       .replace(/\+/g, '-')
       .replace(/\//g, '_')
       .replace(/=/g, '')
@@ -286,7 +305,7 @@ export function renderResult(result, userLevels, dimOrder, dimDefs, config) {
     const resultPageUrl = `${baseUrl}#result=${encoded}`
 
     // 显示带二维码开关的分享浮层
-    showShareModalWithToggle(primary, userLevels, dimOrder, dimDefs, mode, true, resultPageUrl)
+    showShareModalWithToggle(primary, userLevels, dimOrder, dimDefs, mode, true, resultPageUrl, app)
   }
 
   setupFloatingButtons()

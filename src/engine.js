@@ -78,10 +78,11 @@ export function matchType(userLevels, dimOrder, pattern) {
  * @param {Array}   dimOrder     维度顺序
  * @param {Array}   standardTypes 标准类型数组
  * @param {Array}   specialTypes  特殊类型数组
- * @param {Object}  options      { isDrunk: boolean }
+ * @param {Object}  resultRules  当前变体的隐藏类型和兜底规则
+ * @param {Object}  options      { specialActive: boolean }
  * @returns {{ primary: Object, secondary: Object|null, rankings: Array, mode: string }}
  */
-export function determineResult(userLevels, dimOrder, standardTypes, specialTypes, options = {}) {
+export function determineResult(userLevels, dimOrder, standardTypes, specialTypes, resultRules = {}, options = {}) {
   const rankings = standardTypes.map((type) => ({
     ...type,
     ...matchType(userLevels, dimOrder, type.pattern),
@@ -91,26 +92,25 @@ export function determineResult(userLevels, dimOrder, standardTypes, specialType
   rankings.sort((a, b) => a.distance - b.distance || b.exact - a.exact || b.similarity - a.similarity)
 
   const best = rankings[0]
-  const drunk = specialTypes.find((t) => t.code === 'DRUNK')
-  const hhhh = specialTypes.find((t) => t.code === 'HHHH')
+  const hiddenType = specialTypes.find((t) => t.code === resultRules.hiddenTypeCode)
+  const fallbackType = specialTypes.find((t) => t.code === resultRules.fallbackTypeCode)
+  const fallbackThreshold = resultRules.fallbackThreshold ?? 60
 
-  // 酒鬼覆盖
-  if (options.isDrunk && drunk) {
+  if (options.specialActive && hiddenType) {
     return {
-      primary: { ...drunk, similarity: best.similarity, exact: best.exact },
+      primary: { ...hiddenType, similarity: best.similarity, exact: best.exact },
       secondary: best,
       rankings,
-      mode: 'drunk',
+      mode: resultRules.hiddenMode || 'hidden',
     }
   }
 
-  // 傻乐者兜底
-  if (best.similarity < 60 && hhhh) {
+  if (best.similarity < fallbackThreshold && fallbackType) {
     return {
-      primary: { ...hhhh, similarity: best.similarity, exact: best.exact },
+      primary: { ...fallbackType, similarity: best.similarity, exact: best.exact },
       secondary: best,
       rankings,
-      mode: 'fallback',
+      mode: resultRules.fallbackMode || 'fallback',
     }
   }
 

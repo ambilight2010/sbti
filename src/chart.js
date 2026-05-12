@@ -13,6 +13,10 @@ const LEVEL_NUM = { L: 1, M: 2, H: 3 }
  */
 export function drawRadar(canvas, userLevels, dimOrder, dimDefs, options = {}) {
   const ctx = canvas.getContext('2d')
+  const rootStyles = getComputedStyle(document.documentElement)
+  const accent = rootStyles.getPropertyValue('--accent').trim() || '#4c6752'
+  const textSecondary = rootStyles.getPropertyValue('--text-secondary').trim() || '#6b7b6e'
+  const accentRgb = hexToRgb(accent) || '76, 103, 82'
   const dpr = window.devicePixelRatio || 1
   const size = options.size || 500
   const fontSize = options.fontSize || getRadarFontSize(size)
@@ -43,9 +47,9 @@ export function drawRadar(canvas, userLevels, dimOrder, dimDefs, options = {}) {
     const r = (level / 3) * maxR
     ctx.beginPath()
     ctx.arc(cx, cy, r, 0, Math.PI * 2)
-    ctx.fillStyle = level === 3 ? 'rgba(76, 103, 82, 0.08)' : level === 2 ? 'rgba(76, 103, 82, 0.05)' : 'rgba(76, 103, 82, 0.03)'
+    ctx.fillStyle = level === 3 ? `rgba(${accentRgb}, 0.08)` : level === 2 ? `rgba(${accentRgb}, 0.05)` : `rgba(${accentRgb}, 0.03)`
     ctx.fill()
-    ctx.strokeStyle = 'rgba(76, 103, 82, 0.15)'
+    ctx.strokeStyle = `rgba(${accentRgb}, 0.15)`
     ctx.lineWidth = 0.5
     ctx.stroke()
   }
@@ -63,7 +67,7 @@ export function drawRadar(canvas, userLevels, dimOrder, dimDefs, options = {}) {
     ctx.beginPath()
     ctx.moveTo(cx, cy)
     ctx.lineTo(x, y)
-    ctx.strokeStyle = 'rgba(76, 103, 82, 0.12)'
+    ctx.strokeStyle = `rgba(${accentRgb}, 0.12)`
     ctx.lineWidth = 0.5
     ctx.stroke()
 
@@ -73,7 +77,7 @@ export function drawRadar(canvas, userLevels, dimOrder, dimDefs, options = {}) {
     const ly = cy + Math.sin(angle) * labelR
     const dim = dimOrder[i]
     const label = dimDefs[dim]?.name?.replace(/^[A-Za-z0-9]+\s*/, '') || dim
-    ctx.fillStyle = '#6b7b6e'
+    ctx.fillStyle = textSecondary
 
     // 根据角度调整文字对齐
     ctx.textAlign = getRadarTextAlign(angle)
@@ -95,9 +99,9 @@ export function drawRadar(canvas, userLevels, dimOrder, dimDefs, options = {}) {
     else ctx.lineTo(x, y)
   }
   ctx.closePath()
-  ctx.fillStyle = 'rgba(76, 103, 82, 0.25)'
+  ctx.fillStyle = `rgba(${accentRgb}, 0.25)`
   ctx.fill()
-  ctx.strokeStyle = 'rgba(76, 103, 82, 0.7)'
+  ctx.strokeStyle = `rgba(${accentRgb}, 0.7)`
   ctx.lineWidth = 2
   ctx.stroke()
 
@@ -109,9 +113,18 @@ export function drawRadar(canvas, userLevels, dimOrder, dimDefs, options = {}) {
     const y = cy + Math.sin(angle) * r
     ctx.beginPath()
     ctx.arc(x, y, 3, 0, Math.PI * 2)
-    ctx.fillStyle = '#4c6752'
+    ctx.fillStyle = accent
     ctx.fill()
   }
+}
+
+function hexToRgb(hex) {
+  const normalized = hex.replace('#', '').trim()
+  if (!/^[0-9a-f]{6}$/i.test(normalized)) return null
+  const r = parseInt(normalized.slice(0, 2), 16)
+  const g = parseInt(normalized.slice(2, 4), 16)
+  const b = parseInt(normalized.slice(4, 6), 16)
+  return `${r}, ${g}, ${b}`
 }
 
 function getRadarFontSize(size) {

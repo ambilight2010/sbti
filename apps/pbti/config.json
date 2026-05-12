@@ -1,0 +1,28 @@
+{
+  "scoring": {
+    "levelThresholds": {
+      "L": [2, 3],
+      "M": [4, 4],
+      "H": [5, 6]
+    },
+    "levelNumeric": {
+      "L": 1,
+      "M": 2,
+      "H": 3
+    },
+    "maxDistance": 30,
+    "fallbackThreshold": 60
+  },
+  "display": {
+    "title": "PBTI 宠物人格测试",
+    "subtitle": "MBTI过时了，PBTI来了。测测你家猫狗的隐藏人格。",
+    "author": "灵感来自 SBTI · 仅供娱乐",
+    "funNote": "本测试仅供娱乐，切勿用于宠物相亲、择校、择主、断案、驱邪、算命或写进领养简历。如有雷同，说明你家主子也是这个德行。",
+    "funNoteSpecial": "本测试仅供娱乐。隐藏人格和兜底类型都属于作者存心搞的节目效果，请勿将其当作动物行为学、兽医学、面相学或投胎转世学依据。"
+  },
+  "escapeGate": {
+    "questionId": "escape_gate_q1",
+    "triggerValue": 3,
+    "escapeTriggerValue": 2
+  }
+}

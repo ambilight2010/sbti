@@ -1,24 +1,21 @@
-/**
- * 分享图片模块 — 纯 Canvas 绘制，无外部依赖
- */
-
 import QRCode from 'qrcode'
 
-const LEVEL_NUM = { L: 1, M: 2, H: 3 }
-const LEVEL_LABEL = { L: '低', M: '中', H: '高' }
 const dpr = 2
 const W = 540
-const H = 720
-const cardX = 24, cardY = 24, cardW = W - 48, cardH = H - 48
-const contentX = cardX + 32, contentW = cardW - 64
+const H = 780
+const cardX = 24
+const cardY = 24
+const cardW = W - 48
+const cardH = H - 48
+const contentX = cardX + 32
+const contentW = cardW - 64
+const qrSize = 80
+const qrY = H - cardY - qrSize - 8
 
 const HanFonts = '"Source Han Sans SC", "Noto Sans SC", system-ui, -apple-system, "PingFang SC", "Source Han Serif SC", "Noto Serif SC", sans-serif, serif'
 const KaiFonts = '"LXGW WenKai", "cwTeX Q Kai", "AR PL New Kai", "STKaiti", "Kaiti SC", system-ui, -apple-system, "PingFang SC", "Source Han Sans SC", "Noto Sans SC", "Source Han Serif SC", "Noto Serif SC", sans-serif, serif'
 
-/**
- * 显示带二维码开关的分享图片浮层
- */
-export function showShareModalWithToggle(primary, userLevels, dimOrder, dimDefs, mode, initialIncludeQrCode, resultPageUrl) {
+export function showShareModalWithToggle(primary, userLevels, dimOrder, dimDefs, mode, initialIncludeQrCode, resultPageUrl, app) {
   let includeResultQrCode = initialIncludeQrCode
 
   const overlay = document.createElement('div')
@@ -29,7 +26,6 @@ export function showShareModalWithToggle(primary, userLevels, dimOrder, dimDefs,
     font-family:${HanFonts};
   `
 
-  // 图片容器
   const imgContainer = document.createElement('div')
   imgContainer.style.cssText = 'max-width:92%;max-height:68%;display:flex;align-items:center;justify-content:center;'
 
@@ -37,27 +33,21 @@ export function showShareModalWithToggle(primary, userLevels, dimOrder, dimDefs,
   img.style.cssText = 'max-width:100%;max-height:100%;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,0.4);'
   imgContainer.appendChild(img)
 
-  // 提示文字
   const hint = document.createElement('p')
   const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
   hint.textContent = isMobile ? '长按图片保存或发送给朋友' : '右键图片 → 另存为… 或截图分享'
   hint.style.cssText = 'color:#fff;font-size:15px;margin-top:12px;opacity:0.85;'
 
-  // 关闭按钮
   const close = document.createElement('span')
   close.textContent = '×'
-  close.style.cssText = `
-    position:absolute;top:18px;right:22px;color:#fff;font-size:36px;cursor:pointer;opacity:0.55;transition:opacity 0.2s;
-  `
+  close.style.cssText = 'position:absolute;top:18px;right:22px;color:#fff;font-size:36px;cursor:pointer;opacity:0.55;transition:opacity 0.2s;'
   close.onmouseenter = () => close.style.opacity = '0.9'
   close.onmouseleave = () => close.style.opacity = '0.55'
   close.onclick = () => overlay.remove()
 
-  // 二维码开关容器
   const toggleContainer = document.createElement('div')
   toggleContainer.style.cssText = 'margin-top:14px;display:flex;align-items:center;gap:12px;'
 
-  // 自定义 toggle 开关
   const toggleWrapper = document.createElement('label')
   toggleWrapper.style.cssText = 'position:relative;display:inline-block;width:52px;height:28px;cursor:pointer;'
 
@@ -98,18 +88,14 @@ export function showShareModalWithToggle(primary, userLevels, dimOrder, dimDefs,
   overlay.appendChild(close)
   document.body.appendChild(overlay)
 
-  // 生成并显示图片
   const renderImage = async () => {
-    const canvas = await generateShareImageCanvas(primary, userLevels, dimOrder, dimDefs, mode, includeResultQrCode, resultPageUrl)
+    const canvas = await generateShareImageCanvas(primary, userLevels, dimOrder, dimDefs, mode, includeResultQrCode, resultPageUrl, app)
     img.src = canvas.toDataURL('image/png')
   }
 
-  renderImage()
-
-  // Toggle 开关状态更新
   const updateToggle = () => {
     if (toggleInput.checked) {
-      toggleSlider.style.backgroundColor = '#4c6752'
+      toggleSlider.style.backgroundColor = app.theme.accent
       thumb.style.transform = 'translateX(24px)'
     } else {
       toggleSlider.style.backgroundColor = 'rgba(255,255,255,0.2)'
@@ -124,181 +110,165 @@ export function showShareModalWithToggle(primary, userLevels, dimOrder, dimDefs,
   }
 
   updateToggle()
+  renderImage()
 }
 
-/**
- * 生成分享图片的 Canvas（不显示，只返回 canvas 对象）
- */
-export async function generateShareImageCanvas(primary, userLevels, dimOrder, dimDefs, mode, includeResultQrCode = true, resultPageUrl = '') {
+export async function generateShareImageCanvas(primary, userLevels, dimOrder, dimDefs, mode, includeResultQrCode = true, resultPageUrl = '', app) {
   const canvas = document.createElement('canvas')
   canvas.width = W * dpr
   canvas.height = H * dpr
   const ctx = canvas.getContext('2d')
   ctx.scale(dpr, dpr)
 
-  // 背景
-  ctx.fillStyle = '#f0f4f1'
+  ctx.fillStyle = app.theme.bg
   ctx.fillRect(0, 0, W, H)
 
-  // 卡片白底
   roundRect(ctx, cardX, cardY, cardW, cardH, 20)
-  ctx.fillStyle = '#ffffff'
+  ctx.fillStyle = app.theme.cardBg
   ctx.fill()
   ctx.shadowColor = 'transparent'
 
+  const isEmojiMedia = app.media.type === 'emoji'
+  const nameGap = isEmojiMedia ? 36 : 32
+  const nameBottomGap = isEmojiMedia ? 28 : 24
+  const badgeBottomGap = isEmojiMedia ? 18 : 12
+  const introFontSize = isEmojiMedia ? 19 : 18
+  const introLineHeight = isEmojiMedia ? 27 : 24
+  const introBottomGap = isEmojiMedia ? 8 : 4
+  const ratingGap = isEmojiMedia ? 24 : 18
+  const descFontSize = isEmojiMedia ? 12 : 11
+  const descLineHeight = isEmojiMedia ? 18 : 17
+  const descMaxLines = isEmojiMedia ? 5 : 3
+
   let y = cardY + 30
+  y = await drawPrimaryMedia(ctx, primary, app, y)
 
-  // 头像
-  const image = await loadImage(primary.image)
-  if (image) {
-    const imageSize = 300
-    const imageX = W / 2 - imageSize / 2
-    const imageY = y
-
-    ctx.save()
-    roundRect(ctx, imageX - 7, imageY - 7, imageSize + 14, imageSize + 14, 24)
-    ctx.fillStyle = 'rgba(232, 240, 234, 0.95)'
-    ctx.fill()
-    ctx.restore()
-
-    drawRoundedImage(ctx, image, imageX, y, imageSize, imageSize, 22)
-
-    ctx.save()
-    ctx.strokeStyle = 'rgba(76, 103, 82, 0.15)'
-    ctx.lineWidth = 2
-    roundRect(ctx, imageX, y, imageSize, imageSize, 22)
-    ctx.stroke()
-    ctx.restore()
-
-    y += imageSize + 12
-  } else {
-    y += 12
-  }
-
-  // 类型代码
   const codeY = y + 52
   ctx.textAlign = 'center'
-  ctx.font = '900 52px ' + HanFonts
-  ctx.fillStyle = '#4c6752'
+  ctx.textBaseline = 'alphabetic'
+  ctx.font = `900 ${isEmojiMedia ? 56 : 52}px ` + HanFonts
+  ctx.fillStyle = app.theme.accent
   ctx.fillText(primary.code, W / 2, codeY)
   y = codeY
 
-  // 中文名
-  const nameY = y + 32
-  ctx.textAlign = 'center'
-  ctx.font = '600 24px ' + HanFonts
-  ctx.fillStyle = '#2c3e2d'
+  const nameY = y + nameGap
+  ctx.font = `600 ${isEmojiMedia ? 26 : 24}px ` + HanFonts
+  ctx.fillStyle = app.theme.text
   ctx.fillText(primary.cn, W / 2, nameY)
-  y = nameY + 24
+  y = nameY + nameBottomGap
 
-  // 匹配度徽章
   const badgeText = `匹配度 ${primary.similarity}%` + (primary.exact != null ? ` · 精准命中 ${primary.exact}/15 维` : '')
-  ctx.textAlign = 'center'
   ctx.font = '600 12px ' + HanFonts
   ctx.textBaseline = 'middle'
   const badgeW = ctx.measureText(badgeText).width + 48
   const badgeH = 32
   const badgeY = y - 12
   roundRect(ctx, (W - badgeW) / 2, badgeY, badgeW, badgeH, 21)
-  ctx.fillStyle = '#e8f0ea'
+  ctx.fillStyle = app.theme.accentLight
   ctx.fill()
-  ctx.fillStyle = '#4c6752'
+  ctx.fillStyle = app.theme.accent
   ctx.fillText(badgeText, W / 2, badgeY + badgeH / 2)
-  y += badgeH + 12
+  y += badgeH + badgeBottomGap
 
-  // Intro
-  ctx.textAlign = 'center'
-  ctx.font = '600 18px ' + KaiFonts
-  ctx.fillStyle = '#2c3e2d'
+  ctx.font = `600 ${introFontSize}px ` + KaiFonts
+  ctx.fillStyle = app.theme.text
   ctx.textBaseline = 'alphabetic'
   const introLines = wrapText(ctx, primary.intro || '', contentW).slice(0, 2)
   for (const line of introLines) {
     ctx.fillText(line, W / 2, y)
-    y += 24
+    y += introLineHeight
   }
-  y += 4
+  y += introBottomGap
 
-  // 八星评价
   const stars = Math.round((primary.similarity || 0) / 12.5)
   ctx.font = '700 16px ' + KaiFonts
-  ctx.fillStyle = '#4c6752'
-  ctx.textAlign = 'center'
-  let starStr = ''
+  ctx.fillStyle = app.theme.accent
+  let rating = ''
   for (let i = 0; i < 8; i++) {
-    starStr += i < stars ? '★' : '☆'
+    rating += i < stars ? app.share.ratingFilled : app.share.ratingEmpty
   }
-  ctx.fillText(starStr + ' ' + primary.similarity + '%', W / 2, y)
+  ctx.fillText(`${rating} ${primary.similarity}%`, W / 2, y)
 
-  // 描述
-  const descY = y + 18
+  const descY = y + ratingGap
   ctx.textAlign = 'left'
-  ctx.font = '400 10px ' + KaiFonts
-  ctx.fillStyle = '#8a9a8c'
+  ctx.font = `400 ${descFontSize}px ` + KaiFonts
+  ctx.fillStyle = app.theme.muted
   ctx.textBaseline = 'top'
-  const rawDesc = primary.desc || ''
-  const maxLines = 2
-  const lineHeight = 16
-  const safetyMargin = 8
-  const testText = '测试文字'
-  const charWidth = ctx.measureText(testText).width / testText.length
-  const charsPerLine = Math.floor((contentW - safetyMargin) / charWidth)
-  const maxChars = charsPerLine * maxLines - 3
-  let descText = rawDesc
-  if (rawDesc.length > maxChars) {
-    descText = rawDesc.slice(0, maxChars) + '......'
-  }
-  const descLines = wrapText(ctx, descText, contentW).slice(0, maxLines)
-  for (let i = 0; i < descLines.length; i++) {
-    ctx.fillText(descLines[i], contentX, descY + i * lineHeight)
-  }
-  y = descY + maxLines * lineHeight + 20
+  const availableDescLines = Math.max(2, Math.floor((qrY - descY - 14) / descLineHeight))
+  const descLines = clampLines(
+    ctx,
+    wrapText(ctx, primary.desc || '', contentW),
+    Math.min(descMaxLines, availableDescLines),
+    contentW,
+  )
+  descLines.forEach((line, i) => ctx.fillText(line, contentX, descY + i * descLineHeight))
 
-  // 二维码区域（根据 includeResultQrCode 决定是否绘制右侧二维码）
-  const qrSize = 80
-  await drawQrCodeSection(ctx, qrSize, H - cardY - qrSize - 8, resultPageUrl, includeResultQrCode)
+  await drawQrCodeSection(ctx, qrSize, qrY, resultPageUrl, includeResultQrCode, app)
 
-  // 底部水印
   ctx.textAlign = 'center'
   ctx.font = '400 14px ' + HanFonts
-  ctx.fillStyle = '#aab8ac'
-  ctx.fillText('人格测试 · SBTI · 仅供娱乐', W / 2, H - cardY - 16)
+  ctx.fillStyle = app.theme.watermark
+  ctx.fillText(app.share.footer, W / 2, H - cardY - 16)
 
   return canvas
 }
 
-/**
- * 绘制QR码区域
- */
-async function drawQrCodeSection(ctx, qrSize, startY, resultPageUrl, includeResultQrCode = true) {
-  const cardRight = cardX + cardW
+async function drawPrimaryMedia(ctx, primary, app, y) {
+  if (app.media.type === 'emoji') {
+    if (!primary.emoji) return y + 12
 
+    ctx.save()
+    const frameH = 220
+    roundRect(ctx, cardX + 20, y, cardW - 40, frameH, 24)
+    ctx.fillStyle = app.theme.mediaFrameBg
+    ctx.fill()
+
+    ctx.font = '112px system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(primary.emoji, W / 2, y + frameH / 2)
+
+    ctx.strokeStyle = colorWithAlpha(app.theme.accent, 0.15)
+    ctx.lineWidth = 2
+    roundRect(ctx, cardX + 20, y, cardW - 40, frameH, 24)
+    ctx.stroke()
+    ctx.restore()
+    return y + frameH + 18
+  }
+
+  const image = await loadImage(primary.image)
+  if (!image) return y + 12
+
+  ctx.save()
+  const imageSize = 300
+  const imageX = W / 2 - imageSize / 2
+  roundRect(ctx, imageX - 7, y - 7, imageSize + 14, imageSize + 14, 24)
+  ctx.fillStyle = app.theme.mediaFrameBg
+  ctx.fill()
+
+  drawRoundedImage(ctx, image, imageX, y, imageSize, imageSize, 22)
+
+  ctx.strokeStyle = colorWithAlpha(app.theme.accent, 0.15)
+  ctx.lineWidth = 2
+  roundRect(ctx, imageX, y, imageSize, imageSize, 22)
+  ctx.stroke()
+  ctx.restore()
+  return y + imageSize + 12
+}
+
+async function drawQrCodeSection(ctx, qrSize, startY, resultPageUrl, includeResultQrCode, app) {
+  const cardRight = cardX + cardW
   const leftQrX = contentX
   const rightCardMargin = cardRight - contentX - contentW
   const rightQrX = cardRight - qrSize - rightCardMargin
-
-  const baseUrl = window.location.href.split('#')[0]
-  const homeUrl = baseUrl
+  const homeUrl = window.location.href.split('#')[0]
 
   try {
-    const leftQrCanvas = await QRCode.toCanvas(homeUrl, {
-      width: qrSize * 2,
-      margin: 0,
-      color: { dark: '#4c6752', light: '#ffffff' },
-    })
-    const leftQrImage = new Image()
-    leftQrImage.src = leftQrCanvas.toDataURL()
-    await new Promise((resolve) => (leftQrImage.onload = resolve))
+    const leftQrImage = await createQrImage(homeUrl, qrSize, app)
     ctx.drawImage(leftQrImage, leftQrX, startY, qrSize, qrSize)
 
     if (includeResultQrCode) {
-      const rightQrCanvas = await QRCode.toCanvas(resultPageUrl, {
-        width: qrSize * 2,
-        margin: 0,
-        color: { dark: '#4c6752', light: '#ffffff' },
-      })
-      const rightQrImage = new Image()
-      rightQrImage.src = rightQrCanvas.toDataURL()
-      await new Promise((resolve) => (rightQrImage.onload = resolve))
+      const rightQrImage = await createQrImage(resultPageUrl, qrSize, app)
       ctx.drawImage(rightQrImage, rightQrX, startY, qrSize, qrSize)
     }
 
@@ -308,119 +278,37 @@ async function drawQrCodeSection(ctx, qrSize, startY, resultPageUrl, includeResu
     const lineHeight = 12
 
     ctx.font = `400 ${fontSize}px ` + HanFonts
-    ctx.fillStyle = '#8a9a8c'
+    ctx.fillStyle = app.theme.muted
     ctx.textAlign = 'left'
     ctx.textBaseline = 'middle'
-    const leftText = '测测\n自己'
-    const leftLines = leftText.split('\n')
-    const leftStartY = textCenterY - (leftLines.length - 1) * lineHeight / 2
-    for (let i = 0; i < leftLines.length; i++) {
-      ctx.fillText(leftLines[i], textAreaX + fontSize, leftStartY + i * lineHeight)
-    }
+    drawQrLabel(ctx, app.share.leftQrText, textAreaX + fontSize, textCenterY, lineHeight)
 
     if (includeResultQrCode) {
-      const rightText = '查看\n明细'
-      const rightLines = rightText.split('\n')
-      const rightTextWidth = Math.max(...rightLines.map(line => ctx.measureText(line).width))
-      const rightStartY = textCenterY - (rightLines.length - 1) * lineHeight / 2
-      for (let i = 0; i < rightLines.length; i++) {
-        ctx.fillText(rightLines[i], rightQrX - rightTextWidth - fontSize, rightStartY + i * lineHeight)
-      }
+      const rightLines = app.share.rightQrText.split('\n')
+      const rightTextWidth = Math.max(...rightLines.map((line) => ctx.measureText(line).width))
+      drawQrLabel(ctx, app.share.rightQrText, rightQrX - rightTextWidth - fontSize, textCenterY, lineHeight)
     }
   } catch (error) {
     console.error('QR code generation failed:', error)
   }
 }
 
-/**
- * 绘制雷达图（预留功能）
- */
-function drawShareRadar(ctx, cx, cy, maxR, userLevels, dimOrder, dimDefs) {
-  const n = dimOrder.length
-  const step = (Math.PI * 2) / n
-  const start = -Math.PI / 2
-
-  for (let lv = 3; lv >= 1; lv--) {
-    const r = (lv / 3) * maxR
-    ctx.beginPath()
-    ctx.arc(cx, cy, r, 0, Math.PI * 2)
-    ctx.fillStyle = lv === 3 ? 'rgba(76,103,82,0.06)' : lv === 2 ? 'rgba(76,103,82,0.04)' : 'rgba(76,103,82,0.02)'
-    ctx.fill()
-    ctx.strokeStyle = 'rgba(76,103,82,0.12)'
-    ctx.lineWidth = 0.5
-    ctx.stroke()
-  }
-
-  ctx.font = '700 13px ' + HanFonts
-  ctx.textBaseline = 'middle'
-
-  for (let i = 0; i < n; i++) {
-    const angle = start + i * step
-    const x = cx + Math.cos(angle) * maxR
-    const y = cy + Math.sin(angle) * maxR
-    ctx.beginPath()
-    ctx.moveTo(cx, cy)
-    ctx.lineTo(x, y)
-    ctx.strokeStyle = 'rgba(76,103,82,0.1)'
-    ctx.lineWidth = 0.5
-    ctx.stroke()
-
-    const lr = maxR + 24
-    const lx = cx + Math.cos(angle) * lr
-    const ly = cy + Math.sin(angle) * lr
-    const label = (dimDefs[dimOrder[i]]?.name || dimOrder[i]).replace(/^[A-Za-z0-9]+\s*/, '')
-    ctx.fillStyle = '#4c6752'
-    ctx.textAlign = getRadarTextAlign(angle)
-    drawWrappedRadarLabel(ctx, label, lx + getRadarLabelOffsetX(angle), ly, 60, 14)
-  }
-
-  const values = dimOrder.map((d) => LEVEL_NUM[userLevels[d]] || 2)
-  ctx.beginPath()
-  for (let i = 0; i < n; i++) {
-    const angle = start + i * step
-    const r = (values[i] / 3) * maxR
-    const x = cx + Math.cos(angle) * r
-    const y = cy + Math.sin(angle) * maxR
-    if (i === 0) ctx.moveTo(x, y)
-    else ctx.lineTo(x, y)
-  }
-  ctx.closePath()
-  ctx.fillStyle = 'rgba(76,103,82,0.2)'
-  ctx.fill()
-  ctx.strokeStyle = 'rgba(76,103,82,0.6)'
-  ctx.lineWidth = 2
-  ctx.stroke()
-
-  for (let i = 0; i < n; i++) {
-    const angle = start + i * step
-    const r = (values[i] / 3) * maxR
-    const x = cx + Math.cos(angle) * r
-    const y = cy + Math.sin(angle) * maxR
-    ctx.beginPath()
-    ctx.arc(x, y, 3, 0, Math.PI * 2)
-    ctx.fillStyle = '#4c6752'
-    ctx.fill()
-  }
+async function createQrImage(url, qrSize, app) {
+  const qrCanvas = await QRCode.toCanvas(url, {
+    width: qrSize * 2,
+    margin: 0,
+    color: { dark: app.theme.accent, light: '#ffffff' },
+  })
+  const image = new Image()
+  image.src = qrCanvas.toDataURL()
+  await new Promise((resolve) => (image.onload = resolve))
+  return image
 }
 
-function getRadarTextAlign(angle) {
-  const cos = Math.cos(angle)
-  if (Math.abs(cos) < 0.2) return 'center'
-  return cos > 0 ? 'left' : 'right'
-}
-
-function getRadarLabelOffsetX(angle) {
-  const cos = Math.cos(angle)
-  if (Math.abs(cos) < 0.2) return 0
-  return cos > 0 ? 4 : -4
-}
-
-function drawWrappedRadarLabel(ctx, text, x, y, maxWidth, lineHeight) {
-  const lines = wrapText(ctx, text, maxWidth).slice(0, 2)
-  const startY = y - ((lines.length - 1) * lineHeight) / 2
-  for (let i = 0; i < lines.length; i++) {
-    ctx.fillText(lines[i], x, startY + i * lineHeight)
-  }
+function drawQrLabel(ctx, text, x, centerY, lineHeight) {
+  const lines = text.split('\n')
+  const startY = centerY - (lines.length - 1) * lineHeight / 2
+  lines.forEach((line, i) => ctx.fillText(line, x, startY + i * lineHeight))
 }
 
 function roundRect(ctx, x, y, w, h, r) {
@@ -437,17 +325,33 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath()
 }
 
+function clampLines(ctx, lines, maxLines, maxWidth) {
+  if (lines.length <= maxLines) return lines
+
+  const result = lines.slice(0, maxLines)
+  result[result.length - 1] = fitTextWithEllipsis(ctx, result[result.length - 1], maxWidth)
+  return result
+}
+
+function fitTextWithEllipsis(ctx, text, maxWidth) {
+  const suffix = '......'
+  let fitted = text
+
+  while (fitted && ctx.measureText(fitted + suffix).width > maxWidth) {
+    fitted = fitted.slice(0, -1)
+  }
+
+  return fitted ? fitted + suffix : suffix
+}
+
 function wrapText(ctx, text, maxWidth) {
   if (!text) return []
 
   const chineseRegex = /^[\u4e00-\u9fff\n]+$/
   if (chineseRegex.test(text)) {
-    const lines = text.split('\n').flatMap((line) => {
-      if (line.length <= 4) {
-        return [line]
-      }
-      const result = []
-      result.push(line.slice(0, 3))
+    return text.split('\n').flatMap((line) => {
+      if (line.length <= 4) return [line]
+      const result = [line.slice(0, 3)]
       let remaining = line.slice(3)
       while (remaining) {
         result.push(remaining.slice(0, 2))
@@ -455,7 +359,6 @@ function wrapText(ctx, text, maxWidth) {
       }
       return result
     })
-    return lines
   }
 
   const lines = []
@@ -485,7 +388,6 @@ function loadImage(src) {
 }
 
 function drawRoundedImage(ctx, image, x, y, w, h, radius) {
-  if (!image) return
   const scale = Math.min(w / image.width, h / image.height)
   const sw = w / scale
   const sh = h / scale
@@ -497,4 +399,13 @@ function drawRoundedImage(ctx, image, x, y, w, h, radius) {
   ctx.clip()
   ctx.drawImage(image, sx, sy, sw, sh, x, y, w, h)
   ctx.restore()
+}
+
+function colorWithAlpha(hex, alpha) {
+  const normalized = hex.replace('#', '').trim()
+  if (!/^[0-9a-f]{6}$/i.test(normalized)) return hex
+  const r = parseInt(normalized.slice(0, 2), 16)
+  const g = parseInt(normalized.slice(2, 4), 16)
+  const b = parseInt(normalized.slice(4, 6), 16)
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`
 }

@@ -4,7 +4,11 @@
     "type": "module",
     "scripts": {
         "dev": "vite",
-        "build": "vite build",
+        "dev:sbti": "SBTI_APP=sbti vite",
+        "dev:pbti": "SBTI_APP=pbti vite",
+        "build": "node scripts/build-all.js",
+        "build:sbti": "SBTI_APP=sbti vite build",
+        "build:pbti": "SBTI_APP=pbti vite build",
         "preview": "vite preview"
     },
     "devDependencies": {

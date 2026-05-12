@@ -4,14 +4,19 @@ import { shuffle, insertAtRandom, insertAfter } from './utils.js'
  * 答题控制器
  */
 export function createQuiz(questions, config, onComplete) {
+  const specialGate = config.specialGate
   const mainQuestions = shuffle(questions.main)
-  const drinkGateQ1 = questions.special.find((q) => q.id === config.drinkGate.questionId)
-  const drinkGateQ2 = questions.special.find((q) => q.id === 'drink_gate_q2')
+  const specialGateQ1 = specialGate
+    ? questions.special.find((q) => q.id === specialGate.questionId)
+    : null
+  const specialGateQ2 = specialGate
+    ? questions.special.find((q) => q.id === specialGate.followupQuestionId)
+    : null
 
-  let queue = insertAtRandom(mainQuestions, drinkGateQ1)
+  let queue = specialGateQ1 ? insertAtRandom(mainQuestions, specialGateQ1) : mainQuestions
   let current = 0
   let answers = {}
-  let isDrunk = false
+  let specialActive = false
 
   const els = {
     fill: document.getElementById('progress-fill'),
@@ -76,17 +81,26 @@ function renderQuestion(useFade = false) {
 function selectOption(question, option) {
   answers[question.id] = option.value
 
-  if (question.id === config.drinkGate.questionId && option.value === config.drinkGate.triggerValue) {
-    queue = insertAfter(queue, question.id, drinkGateQ2)
+  if (
+    specialGate &&
+    specialGateQ2 &&
+    question.id === specialGate.questionId &&
+    option.value === specialGate.triggerValue
+  ) {
+    queue = insertAfter(queue, question.id, specialGateQ2)
   }
 
-  if (question.id === 'drink_gate_q2' && option.value === config.drinkGate.drunkTriggerValue) {
-    isDrunk = true
+  if (
+    specialGate &&
+    question.id === specialGate.followupQuestionId &&
+    option.value === specialGate.specialTriggerValue
+  ) {
+    specialActive = true
   }
 
   current++
   if (current >= totalCount()) {
-    onComplete(answers, isDrunk)
+    onComplete(answers, specialActive)
   } else {
     renderQuestion(true)
   }
@@ -103,17 +117,16 @@ function goToNext() {
   if (current < totalCount() - 1) {
     current++
     renderQuestion()
-    renderOptionsWithFade()
   } else if (current === totalCount() - 1) {
-    onComplete(answers, isDrunk)
+    onComplete(answers, specialActive)
   }
 }
 
 function start() {
   current = 0
   answers = {}
-  isDrunk = false
-  queue = insertAtRandom(shuffle(questions.main), drinkGateQ1)
+  specialActive = false
+  queue = specialGateQ1 ? insertAtRandom(shuffle(questions.main), specialGateQ1) : shuffle(questions.main)
   renderQuestion()
 }
 
