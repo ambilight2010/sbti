@@ -325,7 +325,7 @@
         {"label": "不仅不停，反而加速并回头露出'来追我呀来追我呀'的表情，仿佛这是一场游戏。", "value": 2},
         {"label": "躲到你看不到的地方，等你走了再出来继续溜达。", "value": 3}
       ],
-      "behavior": "Only shown if escape_gate_q1 == 3. If value 2 selected, ESCAP-ER hidden personality is activated."
+      "behavior": "Only shown if escape_gate_q1 == 3. If value 2 selected, PAO-LU hidden personality is activated."
     }
   ]
 }

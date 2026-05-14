@@ -221,9 +221,9 @@ export default {
     specialTriggerValue: 2,
   },
   resultRules: {
-    hiddenTypeCode: 'ESCAP-ER',
+    hiddenTypeCode: 'PAO-LU',
     hiddenMode: 'escaper',
-    fallbackTypeCode: 'RANDO-M',
+    fallbackTypeCode: 'RANDOM',
     fallbackMode: 'fallback',
     fallbackThreshold: 60,
   },
@@ -239,7 +239,7 @@ export default {
     leftQrText: '测测\n你家',
     rightQrText: '查看\n明细',
     ratingFilled: '🐾',
-    ratingEmpty: '·',
+    ratingEmpty: '⬜',
   },
   data: { questions, dimensions, types, config },
 }
